@@ -28,35 +28,6 @@ class GoE extends utils.Adapter {
         // this.on("message", this.onMessage.bind(this));
         this.on('unload', this.onUnload.bind(this));
 
-        // Timer Object for the update interval for ampere to the adapter
-        this.ampTimer = null;
-
-        // Timestamp for lastSwitchRequest
-        this.lastPhaseSwitchRequest = null;
-
-        // Timestamp for lastStop Request
-        this.lastStopRequest = null;
-
-        // Translation Object
-        this.translationObject = {
-            al1: 'settings.ampere_level1',
-            al2: 'settings.ampere_level2',
-            al3: 'settings.ampere_level3',
-            al4: 'settings.ampere_level4',
-            al5: 'settings.ampere_level5',
-            lbr: 'settings.color.led_brightness'
-        };
-
-        // Translation Object API v2
-        this.translationObjectV2 = {
-            alw: {name: 'allow_charging'},
-            rbc: {name: 'reboot_counter'},
-            rbt: {name: 'reboot_timer'},
-            car: {name: 'car'},
-            amp: {name: 'ampere'}
-        };
-
-
         // Ack alignment object
         this.ackObj = {};
     }
@@ -66,82 +37,66 @@ class GoE extends utils.Adapter {
      */
     async onReady() {
         // Initialize your adapter here
-        // Write it to possible values
-        this.log.info('Adapter is staring in Version setByGitHubActions');
-        // this.log.debug('Update selectable values from ' + JSON.stringify(this.config.selectedAttributes) + ' to ' + Object.keys(this.translationObjectV2) + '; Working with Version ' + this.config.apiVersion);
-        // this.config.possibleAttributes = Object.keys(this.translationObjectV2);
+        this.log.info('Adapter is staring');
 
         // The adapters config (in the instance object everything under the attribute "native") is accessible via
         // this.config:
         this.log.info('Server: ' + this.config.serverName);
         this.log.info('Intervall: ' + this.config.serverInterval);
-        this.log.info('Calculation Method: ' + this.config.calcMethod);
 
         // In order to get state updates, you need to subscribe to them. The following line adds a subscription for our variable we have created above.
-        this.subscribeStates('access_state');
-        this.subscribeStates('allow_charging');
-        this.subscribeStates('ampere');
-        this.subscribeStates('amperePV');
-        this.subscribeStates('energy.adjustAmpLevelInWatts');
-        this.subscribeStates('energy.max_watts');
-        this.subscribeStates('max_load');
-        this.subscribeStates('settings.ampere_level1');
-        this.subscribeStates('settings.ampere_level2');
-        this.subscribeStates('settings.ampere_level3');
-        this.subscribeStates('settings.ampere_level4');
-        this.subscribeStates('settings.ampere_level5');
-        this.subscribeStates('settings.color.idle');
-        this.subscribeStates('settings.color.charging');
-        this.subscribeStates('settings.color.finish');
-        this.subscribeStates('settings.led_save_energy');
-        this.subscribeStates('settings.led_brightness');
-        this.subscribeStates('solarLoadOnly');
-        this.subscribeStates('stop_state');
-        this.subscribeStates('unlock_state');
-        this.subscribeStates('phaseSwitchMode');
-        this.subscribeStates('schedule.allowChargeingForMins');
-        this.subscribeStates('schedule.stopChargeingAt');
+        this.subscribeStates('Control.AccessState');
+        this.subscribeStates('Control.AccessControl');
+        this.subscribeStates('Control.ForceState');
+        this.subscribeStates('Control.UsePVSurplusOnly');
+        this.subscribeStates('Control.CurrentSetpoint');
+        this.subscribeStates('Control.CurrentSetpointV1');
+        this.subscribeStates('Control.MaxEnergyLoad');
+        this.subscribeStates('Control.LogicMode');
+        this.subscribeStates('Control.PhaseSwitchMode');
+        this.subscribeStates('Control.UnlockSetting');
+        this.subscribeStates('Control.StartTransaction');
+        this.subscribeStates('Settings.CurrentLevel1');
+        this.subscribeStates('Settings.CurrentLevel2');
+        this.subscribeStates('Settings.CurrentLevel3');
+        this.subscribeStates('Settings.CurrentLevel4');
+        this.subscribeStates('Settings.CurrentLevel5');
+        this.subscribeStates('Settings.Color.Idle');
+        this.subscribeStates('Settings.Color.Charging');
+        this.subscribeStates('Settings.Color.Finished');
+        this.subscribeStates('Settings.Color.LedSaveEnergy');
+        this.subscribeStates('Settings.Color.LedBrightness');
 
-        if(this.config.calcMethod == 'iob') {
-            // Disable FUP (Solar überschuss)
-            if(this.config.apiVersion == 2)
-                this.setValueV2('fup', false).catch(() => {
-                    // Do nothing
-                });
-            // get updates from a foreign adapter if it is set in Settings
-            if(this.config.houseBatteryForeignObjectID) {
-                this.subscribeForeignStates(this.config.houseBatteryForeignObjectID);
-                this.ackObj[this.config.houseBatteryForeignObjectID] = this.config.houseBatteryForeignObjectAck;
-                this.log.debug('Subscribe foreign object ' + this.config.houseBatteryForeignObjectID);
-            }
-            if(this.config.houseConsumptionForeignObjectID) {
-                this.subscribeForeignStates(this.config.houseConsumptionForeignObjectID);
-                this.ackObj[this.config.houseConsumptionForeignObjectID] = this.config.houseConsumptionForeignObjectAck;
-                this.log.debug('Subscribe foreign object ' + this.config.houseConsumptionForeignObjectID);
-            }
-            if(this.config.solarPowerForeignObjectID) {
-                this.subscribeForeignStates(this.config.solarPowerForeignObjectID);
-                this.ackObj[this.config.solarPowerForeignObjectID] = this.config.solarPowerForeignObjectAck;
-                this.log.debug('Subscribe foreign object ' + this.config.solarPowerForeignObjectID);
-            }
+        // get updates from a foreign adapter if it is set in Settings
+        if(this.config.powerFromBatteryForeignObjectID) {
+            this.subscribeForeignStates(this.config.powerFromBatteryForeignObjectID);
+            this.ackObj[this.config.powerFromBatteryForeignObjectID] = this.config.powerFromBatteryForeignObjectAck;
+            this.log.debug('Subscribe foreign object ' + this.config.powerFromBatteryForeignObjectID);
         }
-        this.log.silly('Ack-Obj: ' + JSON.stringify(this.ackObj));
+
+        if(this.config.powerFromPVForeignObjectID) {
+            this.subscribeForeignStates(this.config.powerFromPVForeignObjectID);
+            this.ackObj[this.config.powerFromPVForeignObjectID] = this.config.powerFromPVForeignObjectAck;
+            this.log.debug('Subscribe foreign object ' + this.config.powerFromPVForeignObjectID);
+        }
+
+        if(this.config.powerToGridForeignObjectID) {
+            this.subscribeForeignStates(this.config.powerToGridForeignObjectID);
+            this.ackObj[this.config.powerToGridForeignObjectID] = this.config.powerToGridForeignObjectAck;
+            this.log.debug('Subscribe foreign object ' + this.config.powerToGridForeignObjectID);
+        }
+
         // setup axios
         axios.defaults.baseURL = 'http://' + this.config.serverName;
+
         // Get all Information for the first time.
         await this.getStateFromDevice();
+
         // Start the Adapter to sync in the interval
-        this.interval = setInterval(async () => {
-            await this.getStateFromDevice();
-        }, this.config.serverInterval * 1000);
-        if(this.config.calcMethod !== 'iob' && this.config.apiVersion == 2) {
-            // Start the Adapter to sync in the interval
-            this.interval = setInterval(async () => {
-                await this.writeIds();
-            }, 4 * 1000);
-        } else if (this.config.calcMethod !== 'iob' && this.config.apiVersion != 2) {
-            this.log.error('For Hardware use to calc PV is API V2 required. But is not enabled in settings.');
-        }
+        this.intervalStateUpdate = setInterval(async () => { await this.getStateFromDevice(); }, this.config.serverInterval * 1000);
+
+        // Start the writeIds interval, used for PVSurplus
+        this.intervalWriteIds = setInterval(async () => { await this.writeIds(); }, 4 * 1000);
     }
 
     /**
@@ -156,7 +111,8 @@ class GoE extends utils.Adapter {
             // ...
             // clearInterval(interval1);
             // @ts-ignore
-            clearInterval(this.interval);
+            clearInterval(this.intervalStateUpdate);
+            clearInterval(this.intervalWriteIds);
             callback();
         } catch (e) {
             callback();
@@ -164,180 +120,135 @@ class GoE extends utils.Adapter {
         }
     }
 
-    // If you need to react to object changes, uncomment the following block and the corresponding line in the constructor.
-    // You also need to subscribe to the objects with `this.subscribeObjects`, similar to `this.subscribeStates`.
-    // /**
-    //  * Is called if a subscribed object changes
-    //  * @param {string} id
-    //  * @param {ioBroker.Object | null | undefined} obj
-    //  */
-    // onObjectChange(id, obj) {
-    //     if (obj) {
-    //         // The object was changed
-    //         this.log.info(`object ${id} changed: ${JSON.stringify(obj)}`);
-    //     } else {
-    //         // The object was deleted
-    //         this.log.info(`object ${id} deleted`);
-    //     }
-    // }
-
     /**
      * Is called if a subscribed state changes
      * @param {string} id
      * @param {ioBroker.State | null | undefined} state
      */
-    onStateChange(id, state) {
+    async onStateChange(id, state) {
+
+        let valueArr = [];
+
         if (state) {
             // The state was changed
             if (!state.ack) {
-                // If it is already acknoladged, we dont have to send it to the go-eCharger device. Or have to handle the change.
+                // If it is already acknowledged, we dont have to send it to the go-eCharger device. Or have to handle the change.
                 this.log.silly(`state ${id} changed: ${state.val} (ack = ${state.ack}) namespace: ` + this.namespace);
+
                 // Handle null values with the rejection
                 if(state.val === null) {
                     this.log.warn('Not able to handle null Values in ' + id);
                     return;
                 }
                 switch (id) {
-                    // Sort by alphabet of attribute
-                    case this.namespace + '.access_state':
+                    case this.namespace + '.Control.AccessState':
                         if(parseInt(state.val.toString()) == 0 || parseInt(state.val.toString(), 10) == 1 || parseInt(state.val.toString(), 10) == 2 ) {
-                            this.setValue('ast', parseInt(state.val.toString(), 10));
+                            this.setValueAPIV1('ast', parseInt(state.val.toString(), 10));
                         } else {
                             this.log.warn('Could not set value ' + state.val.toString() + ' in ' + id);
                         }
                         break;
-                    case this.namespace + '.allow_charging':
-                        if(parseInt(state.val.toString()) == 0 || parseInt(state.val.toString(), 10) == 1 ) {
-                            this.setValue('alw', parseInt(state.val.toString(), 10));
+                    case this.namespace + '.Control.AccessControl':
+                        if(parseInt(state.val.toString()) == 0 || parseInt(state.val.toString(), 10) == 1) {
+                            this.setValueAPIV2('acs', parseInt(state.val.toString(), 10),'Control.AccessControl');
                         } else {
                             this.log.warn('Could not set value ' + state.val.toString() + ' in ' + id);
                         }
                         break;
-                    case this.namespace + '.ampere':
-                        this.setValue('amp', state.val.toString());
+                    case this.namespace + '.Control.CurrentSetpoint':
+                        this.setValueAPIV2('amp', parseInt(state.val.toString(), 10), 'Control.CurrentSetpoint');
                         break;
-                    case this.namespace + '.amperePV':
-                        this.setValue('amx', state.val.toString());
+                    case this.namespace + '.Control.CurrentSetpointV1':
+                        this.setValueAPIV1('amx', parseInt(state.val.toString(), 10));
                         break;
-                    case this.namespace + '.energy.adjustAmpLevelInWatts':
-                        this.adjustAmpLevelInWatts(parseInt(state.val.toString(), 10));
-                        this.setState('energy.adjustAmpLevelInWatts',      { val: parseInt(state.val.toString(), 10), ack: true });
-                        break;
-                    case this.namespace + '.energy.max_watts':
-                        this.updateAmpLevel(parseInt(state.val.toString()));
-                        this.setState('energy.max_watts',                  { val: parseInt(state.val.toString(), 10), ack: true });
-                        break;
-                    case this.namespace + '.max_load':
-                        this.setValue('dwo', parseInt(state.val.toString(), 10) * 10);
-                        break;
-                    case this.namespace + '.settings.ampere_level1':
-                        this.setAmpLevelToButton('al1', parseInt(state.val.toString(), 10));
-                        break;
-                    case this.namespace + '.settings.ampere_level2':
-                        this.setAmpLevelToButton('al2', parseInt(state.val.toString(), 10));
-                        break;
-                    case this.namespace + '.settings.ampere_level3':
-                        this.setAmpLevelToButton('al3', parseInt(state.val.toString(), 10));
-                        break;
-                    case this.namespace + '.settings.ampere_level4':
-                        this.setAmpLevelToButton('al4', parseInt(state.val.toString(), 10));
-                        break;
-                    case this.namespace + '.settings.ampere_level5':
-                        this.setAmpLevelToButton('al5', parseInt(state.val.toString(), 10));
-                        break;
-                    case this.namespace + '.settings.color.idle':
-                        // @ts-ignore // Check off null is done
-                        this.setValue('cid', /^#?([a-f\d]{6})$/i.exec(state.val.toString()) !== null ? parseInt(/^#?([a-f\d]{6})$/i.exec(state.val.toString())[1], 16) : 0);
-                        break;
-                    case this.namespace + '.settings.color.charging':
-                        // @ts-ignore // Check off null is done
-                        // this.setValue("cch", /^#?([a-f\d]{6})$/i.exec(state.val.toString()) !== null ? parseInt(/^#?([a-f\d]{6})$/i.exec(state.val.toString())[1], 16) : 0);
-                        // bug in versions starting 042; have to use V2
-                        this.setValueV2('cch', encodeURIComponent(/^#?([a-f\d]{6})$/i.exec(state.val.toString()) !== null ? state.val.toString() : '#FFFFFF')).catch();
-                        break;
-                    case this.namespace + '.settings.color.finish':
-                        // @ts-ignore // Check off null is done
-                        this.setValue('cfi', /^#?([a-f\d]{6})$/i.exec(state.val.toString()) !== null ? parseInt(/^#?([a-f\d]{6})$/i.exec(state.val.toString())[1], 16) : 0);
-                        break;
-                    case this.namespace + '.settings.color.led_save_energy':
-                        this.setValue('lse', parseInt(state.val.toString(), 10));
-                        break;
-                    case this.namespace + '.settings.color.led_brightness':
-                        this.setValue('lbr', parseInt(state.val.toString(), 10));
-                        break;
-                    case this.namespace + '.solarLoadOnly':
-                        if(this.config.calcMethod == 'iob') {
-                            // Is solarOnly => false (off)
-                            if(!state.val) {
-                                this.setValue('alw', 1);
-                                if(this.config.apiVersion == 2) {
-                                    this.setValueV2('fup', 0).catch(() => {}); // go-e Solarladen deaktivieren
-                                    this.setValueV2('psm', this.config.defaultPSM).catch(() => {}); // Phases Switch to auto
-                                }
-                            } else {
-                                this.setValueV2('psm', 1).catch(() => {}); // Phases Switch to 1-phase
-                            }
+                    case this.namespace + '.Control.ForceState':
+                        if(parseInt(state.val.toString()) == 0 || parseInt(state.val.toString(), 10) == 1 || parseInt(state.val.toString(), 10) == 2 ) {
+                            this.setValueAPIV2('frc', parseInt(state.val.toString(), 10), 'Control.ForceState');
                         } else {
-                            this.setValueV2('fup', state.val)
-                                .then(() => {
-                                    this.setState('solarLoadOnly', {ack:true});
-                                })
-                                .catch(() => {
-                                    // Do nothing
-                                });
+                            this.log.warn('Could not set value ' + state.val.toString() + ' in ' + id);
                         }
                         break;
-                    case this.namespace + '.stop_state':
-                        if(parseInt(state.val.toString()) === 0 || parseInt(state.val.toString()) == 2 ) {
-                            this.setValue('stp', parseInt(state.val.toString(), 10));
+                    case this.namespace + '.Control.UsePVSurplusOnly':
+                        this.setValueAPIV2('fup', state.val, 'Control.UsePVSurplusOnly');
+                        break;
+                    case this.namespace + '.Control.LogicMode':
+                        if(parseInt(state.val.toString()) == 3 || parseInt(state.val.toString(), 10) == 4 || parseInt(state.val.toString(), 10) == 5 ) {
+                            this.setValueAPIV2('lmo', parseInt(state.val.toString(), 10), 'Control.LogicMode');
                         } else {
-                            this.log.warn('Could not set value ' + state.val.toString() + ' into ' + id);
+                            this.log.warn('Could not set value ' + state.val.toString() + ' in ' + id);
                         }
                         break;
-                    case this.namespace + '.unlock_state':
+                    case this.namespace + '.Control.PhaseSwitchMode':
                         if(parseInt(state.val.toString()) === 0 || parseInt(state.val.toString()) === 1 || parseInt(state.val.toString()) == 2 ) {
-                            this.setValue('ust', parseInt(state.val.toString(), 10));
-                        } else {
-                            this.log.warn('Could not set value ' + state.val.toString() + ' into ' + id);
-                        }
-
-                        break;
-                    case this.namespace + '.phaseSwitchMode':
-                        if(parseInt(state.val.toString()) === 0 || parseInt(state.val.toString()) === 1 || parseInt(state.val.toString()) == 2 ) {
-                            this.setValueV2('psm', parseInt(state.val.toString())).catch(() => {});
+                            this.setValueAPIV2('psm', parseInt(state.val.toString(), 10), 'Control.PhaseSwitchMode');
                         } else {
                             this.log.warn('Could not set value ' + state.val.toString() + ' into ' + id + ' (psm)');
                         }
                         break;
-                    case this.namespace + '.schedule.allowChargeingForMins':
-                        if(parseInt(state.val.toString()) > 0) {
-                            this.setState('schedule.allowChargeingForMins', {val: state.val, ack: true});
-                            this.setState('schedule.stopChargeingAt', {val: new Date(Date.now() + (parseInt(state.val.toString()) * 60 * 1000)).toISOString(), ack: true});
-                            this.setState('schedule.stopChargeingEnabled', {val: true, ack:true});
-                            if(state.val !== undefined && state.val !== null)
-                                this.setStopTimeout = setTimeout(() => {
-                                    this.setValue('alw', 0);
-                                    this.log.info('Stop process because of schedule Minutes');
-                                }, parseInt(state.val.toString()) * 1000);
+                    case this.namespace + '.Control.UnlockSetting':
+                        if(parseInt(state.val.toString()) === 0 || parseInt(state.val.toString()) === 1 || parseInt(state.val.toString()) == 2 ) {
+                            this.setValueAPIV2('ust', parseInt(state.val.toString(), 10), 'Control.UnlockSetting');
+                        } else {
+                            this.log.warn('Could not set value ' + state.val.toString() + ' into ' + id);
                         }
                         break;
-                    case this.namespace + '.schedule.stopChargeingAt':
-                        if(!isNaN(Date.parse(state.val.toString())) && Date.parse(state.val.toString()) > Date.now()) {
-                            this.setState('schedule.stopChargeingAt', {val: state.val, ack: true});
-                            this.setState('schedule.stopChargeingEnabled', {val: true, ack:true});
-                            if(state.val !== undefined && state.val !== null)
-                                this.setStopTimeout = setTimeout(() => {
-                                    this.setValue('alw', 0);
-                                    this.log.info('Stop process because of schedule At');
-                                }, Date.parse(state.val.toString()) - Date.now());
-                        }
+                    case this.namespace + '.Control.MaxEnergyLoad':
+                        this.setValueAPIV2('dwo', parseInt(state.val.toString(), 10) * 1000, 'Control.MaxEnergyLoad');
                         break;
-                    case this.config.solarPowerForeignObjectID:
-                    case this.config.houseBatteryForeignObjectID:
-                    case this.config.houseConsumptionForeignObjectID:
+                    case this.namespace + '.Control.StartTransaction':
+                        this.setValueAPIV2('trx', parseInt(state.val.toString(), 10), 'Control.StartTransaction');
+                        break;
+                    case this.namespace + '.Settings.CurrentLevel1':
+                        valueArr = await this.getCurrentAmpLevelArray();
+                        valueArr[0] = parseInt(state.val.toString(), 10);
+                        this.setValueAPIV2('clp', valueArr, 'Settings.CurrentLevel1');
+                        break;
+                    case this.namespace + '.Settings.CurrentLevel2':
+                        valueArr = await this.getCurrentAmpLevelArray();
+                        valueArr[1] = parseInt(state.val.toString(), 10);
+                        this.setValueAPIV2('clp', valueArr, 'Settings.CurrentLevel2');
+                        break;
+                    case this.namespace + '.Settings.CurrentLevel3':
+                        valueArr = await this.getCurrentAmpLevelArray();
+                        valueArr[2] = parseInt(state.val.toString(), 10);
+                        this.setValueAPIV2('clp', valueArr, 'Settings.CurrentLevel3');
+                        break;
+                    case this.namespace + '.Settings.CurrentLevel4':
+                        valueArr = await this.getCurrentAmpLevelArray();
+                        valueArr[3] = parseInt(state.val.toString(), 10);
+                        this.setValueAPIV2('clp', valueArr, 'Settings.CurrentLevel4');
+                        break;
+                    case this.namespace + '.Settings.CurrentLevel5':
+                        valueArr = await this.getCurrentAmpLevelArray();
+                        valueArr[4] = parseInt(state.val.toString(), 10);
+                        this.setValueAPIV2('clp', valueArr, 'Settings.CurrentLevel5');
+                        break;
+                    case this.namespace + '.Settings.Color.Idle':
+                        // @ts-ignore // Check off null is done
+                        this.setValueAPIV2('cid', state.val.toString() !== null ? state.val.toString() : '#4000ff', 'Settings.Color.Idle');
+                        break;
+                    case this.namespace + '.Settings.Color.Charging':
+                        // @ts-ignore // Check off null is done
+                        this.setValueAPIV2('cch', state.val.toString() !== null ? state.val.toString() : '#f6ff', 'Settings.Color.Charging');
+                        break;
+                    case this.namespace + '.Settings.Color.Finished':
+                        // @ts-ignore // Check off null is done
+                        this.setValueAPIV2('cfi', state.val.toString() !== null ? state.val.toString() : '#ff00', 'Settings.Color.Finished');
+                        break;
+                    case this.namespace + '.Settings.Color.LedSaveEnergy':
+                        this.setValueAPIV2('lse', state.val, 'Settings.Color.LedSaveEnergy');
+                        break;
+                    case this.namespace + '.Settings.Color.LedBrightness':
+                        this.setValueAPIV2('lbr', parseInt(state.val.toString(), 10), 'Settings.Color.LedBrightness');
+                        break;
+                    case this.config.powerToGridForeignObjectID:
+                    case this.config.powerFromBatteryForeignObjectID:
+                    case this.config.powerFromPVForeignObjectID:
                         if(this.ackObj[id] === false) {
                             this.log.silly('Will work on ' + id + ' becase ack is ' + state.ack + ' and should be ' + this.ackObj[id]);
-                            this.calculateFromForeignObjects(id);
+
+                            // ToDo: brauch ich das noch hier?
+
                         } else {
                             this.log.silly('Will NOT work on ' + id + ' becase ack is ' + state.ack + ' and should be ' + this.ackObj[id]);
                         }
@@ -348,13 +259,14 @@ class GoE extends utils.Adapter {
             } else {
                 // Ack = true
                 switch (id) {
-                    case this.config.solarPowerForeignObjectID:
-                    case this.config.houseBatteryForeignObjectID:
-                    case this.config.houseConsumptionForeignObjectID:
+                    case this.config.powerToGridForeignObjectID:
+                    case this.config.powerFromBatteryForeignObjectID:
+                    case this.config.powerFromPVForeignObjectID:
                         this.log.silly(`state ${id} changed: ${state.val} (ack = ${state.ack}) namespace: ` + this.namespace);
                         if(this.ackObj[id] === true) {
                             this.log.silly('Will work on ' + id + ' becase ack is ' + state.ack + ' and should be ' + this.ackObj[id]);
-                            this.calculateFromForeignObjects(id);
+
+                            // ToDo: brauch ich das noch hier?
                         } else {
                             this.log.silly('Will NOT work on ' + id + ' becase ack is ' + state.ack + ' and should be ' + this.ackObj[id]);
                         }
@@ -368,64 +280,49 @@ class GoE extends utils.Adapter {
         }
     }
 
-
-    // If you need to accept messages in your adapter, uncomment the following block and the corresponding line in the constructor.
-    // /**
-    //  * Some message was sent to this instance over message box. Used by email, pushover, text2speech, ...
-    //  * Using this method requires "common.message" property to be set to true in io-package.json
-    //  * @param {ioBroker.Message} obj
-    //  */
-    // onMessage(obj) {
-    //     if (typeof obj === "object" && obj.message) {
-    //         if (obj.command === "send") {
-    //             // e.g. send email or pushover or whatever
-    //             this.log.info("send command");
-
-    //             // Send response in callback if required
-    //             if (obj.callback) this.sendTo(obj.from, obj.command, "Message received", obj.callback);
-    //         }
-    //     }
-    // }
-
     /**
      * This function get the JSON Object from the go-E Charger status API
      */
     async getStateFromDevice() {
-        // let apiEndpoint = "/status";
-        if(this.config.apiVersion == 2) {
-            // apiEndpoint = "/api/status?filter=" + Object.keys(this.translationObjectV2).join(",");
-            // Get additional parameters from API v2
-            this.log.debug(`Starte V2 Abfrage an: http://${this.config.serverName}/api/status?filter=psm`);
-            axios.get('/api/status?filter=psm')
-                .then((o) => {
-                    this.log.silly('Response: ' + o.status + ' - ' + o.statusText + ' with data as ' + typeof o.data);
-                    // this.log.debug(JSON.stringify(o.data));
-                    if(typeof o.data == 'object') {
-                        this.setState('phaseSwitchMode', { 'val': parseInt(o.data['psm']), ack: true });
-                    } else {
-                        this.log.warn(`Response of psm is ${typeof o.data}`);
-                    }
-                })
-                .catch((e) => {
-                    this.log.error(e);
-                });
-            // Hole die benutzerdefinierten Informationen
-            const queryStr = this.config.selectedAttributes.join(',');
-            this.log.debug(`http://${this.config.serverName}/api/status?filter=${queryStr}`);
-            // todo abfrage erstellen.
-            axios.get(`/api/status?filter=${queryStr}`)
-                .then((o) => {
-                    this.log.silly('Response: ' + o.status + ' - ' + o.statusText + ' with data as ' + typeof o.data);
-                    this.log.debug(JSON.stringify(o.data));
-                    this.processStatusObject(o.data);
-                })
-                .catch((e) => {
-                    this.log.error(e);
-                });
-        }
+        await this.ReadAPIV2();
+        await this.ReadAPIV1();
+    }
 
-        // Get all other attributes from API-V1
-        // this.log.debug("Starte V1 Abfrage an: http://" + this.config.serverName + apiEndpoint);
+    async ReadAPIV2() {
+
+        const StatisticsValues = ['eto','wh'];
+        const StatusValues = ['adi', 'acu', 'alw','amt','car','cbl','cus','err','ffb','fsp','lccfc','lccfi','lcctc','lck','lfspt','modelStatus','pha','pwm','rbc','rbt','rfb','utc','tds','tof','tse','tsss', 'pvopt_averagePGrid'];
+        const ControlValues = ['acp','acs','ama','amp','dwo','fmt','frc','fst','fup','lmo','mca','mci','mcpd','mptwt','mpwst','psh','psm','psmd','sdp','sh','spl3','ust','trx'];
+        const DeviceInfoValues = ['fwv','sse','oem','fna','typ','var'];
+        const SettingsValues = ['cch','cfi','cid','cwc','lbr','lse','clp'];
+        const Temperatures = ['tma'];
+        const EnergyValues = ['pha','nrg','nmo'];
+        const RFIDValues = ['cards'];
+        const WIFIValues = ['wst','ccw','wcb','wsms'];
+        const PowerManagementValues = ['loe','lof','log','lop','lot','loty'];
+
+        // Get parameters from API v2
+
+        const queryStr = StatisticsValues.join(',') + ',' + StatusValues.join(',') + ',' + ControlValues.join(',') + ',' + DeviceInfoValues.join(',') + ',' + SettingsValues.join(',') + ',' +
+                         Temperatures.join(',') + ',' + EnergyValues.join(',') + ',' + RFIDValues.join(',') + ',' + WIFIValues.join(',') + ',' + PowerManagementValues.join(',');
+
+        this.log.debug(`http://${this.config.serverName}/api/status?filter=${queryStr}`);
+
+        axios.get(`/api/status?filter=${queryStr}`)
+            .then((o) => {
+                this.log.silly('Response: ' + o.status + ' - ' + o.statusText + ' with data as ' + typeof o.data);
+                this.log.debug(JSON.stringify(o.data));
+                this.processStatusObjectAPIV2(o.data);
+            })
+            .catch((e) => {
+                this.log.error(e);
+            });
+    }
+
+    async ReadAPIV1() {
+
+        // Get all attributes from API-V1
+
         axios.defaults.baseURL = 'http://' + this.config.serverName;
         await axios.get('/status')
             .then((o) => {
@@ -444,7 +341,7 @@ class GoE extends utils.Adapter {
                             this.log.info(JSON.stringify(validation.error._original));
                         }
                     } else {
-                        this.processStatusObject(o.data);
+                        this.processStatusObjectAPIV1(o.data);
                     }
                 }
                 this.setState('info.connection', true, true);
@@ -469,42 +366,73 @@ class GoE extends utils.Adapter {
                     this.log.error(e.message);
                 }
             });
-
     }
 
     /**
      * This function is writing the IDS endpoint on the go-e adapter based to given attributes
+     *
+     *  ids {"pGrid": -1000., "pPv": 1400., "pAkku": 0.}
+     *      pGrid = Leistung am Zähler, total Import oder total Export, inkl. Charger Leistung
+     *              0_userdata.0.WallBoxControl.PowerToGrid negated
+     *              -> Bezug negativ (negated = positiv)
+     *              -> Einspeisung positiv (negated negativ)
+     *
+     *      pPv = aktuelle Solarleistung
+     *              0_userdata.0.WallBoxControl.PowerFromPV
+     *
+     *      pAkku = Leistung zur/von Batterie, negativ = Batterie wird geladen
+     *              0_userdata.0.WallBoxControl.PowerFromBattery
+     *              verwende ich erstmal nicht
      */
     async writeIds() {
-        let availWatts = await this.getNumberFromForeignObjectId(this.config.solarPowerForeignObjectID);
-        let houseBattery = await this.getNumberFromForeignObjectId(this.config.houseBatteryForeignObjectID);
-        if(this.config.solarPowerForeignObjectNegate) {
-            availWatts = availWatts * -1;
-            this.log.silly('Negate watts of Solar; new: ' + availWatts);
+
+        const ModeState = await this.getStateAsync('Control.LogicMode');
+        if(ModeState !== undefined && ModeState != null && ModeState.val != null) {
+
+            const Mode = parseInt(ModeState.val.toString());
+            if( Mode !== 4) {
+                this.log.debug('Mode is not ECO-Mode, exit writeIds. Mode = ' + Mode);
+                return;
+            }
+
+            let powerToGrid = await this.getNumberFromForeignObjectId(this.config.powerToGridForeignObjectID);
+            let powerFromPV = await this.getNumberFromForeignObjectId(this.config.powerFromPVForeignObjectID);
+            let powerfromBattery = await this.getNumberFromForeignObjectId(this.config.powerFromBatteryForeignObjectID);
+
+            if(this.config.powerToGridForeignObjectNegate) {
+                powerToGrid = powerToGrid * -1;
+                this.log.silly('Negate watts of PowerToGrid; new: ' + powerToGrid);
+            }
+            if(this.config.powerFromBatteryForeignObjectNegate) {
+                powerfromBattery = powerfromBattery * -1;
+                this.log.silly('Negate watts of PowerFromBattery; new: ' + powerfromBattery);
+            }
+            if(this.config.powerFromPVForeignObjectNegate) {
+                powerFromPV = powerFromPV * -1;
+                this.log.silly('Negate watts of PowerFromPV; new: ' + powerFromPV);
+            }
+            const idsDataObj =  {
+                pGrid: powerToGrid,
+                pAkku: 0,       //powerfromBattery
+                pPv: powerFromPV
+            };
+
+            axios.get('/api/set?ids=' + JSON.stringify(idsDataObj))
+                .then((res) => {
+                    this.log.debug('Wrote ids Object: ' + JSON.stringify(idsDataObj) + ' with response ' + JSON.stringify(res.data));
+                })
+                .catch((e) => {
+                    this.log.warn('Was not able to write ids: ' + JSON.stringify(idsDataObj) + '; Error: ' + e.message);
+                });
         }
-        if(this.config.houseBatteryForeignObjectNegate) {
-            houseBattery = houseBattery * -1;
-            this.log.silly('Negate watts of HouseBattery; new: ' + houseBattery);
-        }
-        const buildObj =  {
-            pGrid: availWatts,
-            pAkku: houseBattery
-        };
-        axios.get('/api/set?ids=' + JSON.stringify(buildObj))
-            .then((res) => {
-                this.log.debug('Wrote ids Object: ' + JSON.stringify(buildObj) + ' with response ' + JSON.stringify(res.data));
-            })
-            .catch((e) => {
-                this.log.warn('Was not able to write ids: ' + JSON.stringify(buildObj) + '; Error: ' + e.message);
-            });
     }
+
     /**
      * Process a default status response as descibed in the api documentation of go-eCharger
      * @param {object} o
      */
-    async processStatusObject(o) {
+    async processStatusObjectAPIV2(o) {
         try {
-
             // Const for variable pha
             const postContactorPhase1 = 1;
             const postContactorPhase2 = 2;
@@ -513,325 +441,288 @@ class GoE extends utils.Adapter {
             const preContactorPhase2 = 16;
             const preContactorPhase3 = 32;
 
+            let valueArr = [];
+
             // Allows only 4 asnychronous calls others are queued
             const queue = new PQueue({concurrency: 4});
 
             for (const [key, value] of Object.entries(o)) {
                 //console.log(`${key}: ${value}`);
                 switch (key) {
-                    case 'version':
-                        await queue.add(() => this.setState('encryption',                         { val: o.version == 'C' ? true : false, ack: true })); // read
+                    // Statistics
+                    case 'eto':
+                        await queue.add(() => this.setState('Statistics.LifetimeLoaded', { val: o.eto / 1000, ack: true }));
                         break;
-                    case 'tme':
-                        try {
-                            // TME provides 2208201643
-                            // sometimes it provides "0302-300526" see #171
-                            // TODO: No glue what this is about.
-                            // Realdate: 22th August 2020 at 16:43 (CET)
-                            // this.log.debug(" Synctime: " + o.tme);
-                            const reggie = /(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/;
-                            // @ts-ignore
-                            const [, day, month, year, hours, minutes] = reggie.exec(o.tme);
-                            const dateObject = new Date(parseInt(year, 10)+2000, parseInt(month, 10)-1, parseInt(day, 10), parseInt(hours, 10), parseInt(minutes, 10), 0);
-                            await queue.add(() => this.setState('synctime',                           { val: dateObject.toISOString(), ack: true }));
-                        } catch (e) {
-                            // @ts-ignore
-                            this.log.info('Cloud not store synctime, because of error ' + e.message);
-                        }
+                    case 'wh':
+                        await queue.add(() => this.setState('Statistics.EnergyLoaded', { val: o.wh / 1000, ack: true }));
                         break;
-                    case 'rbc':
-                        await queue.add(() => this.setState('reboot_counter',                     { val: parseInt(o.rbc, 10), ack: true })); // read, V1, V2
+                    // Status
+                    case 'adi':
+                        await queue.add(() => this.setState('Status.AdapterType', { val: parseInt(o.adi, 10), ack: true }));
                         break;
-                    case 'car':
-                        await queue.add(() => this.setState('car',                                { val: parseInt(o.car, 10), ack: true })); // read, V1, V2
-                        break;
-                    case 'rbt':
-                        await queue.add(() => this.setState('reboot_timer',                       { val: parseInt(o.rbt, 10), ack: true })); // read, V1, V2
-                        break;
-                    case 'amp':
-                        await queue.add(() => this.setState('ampere',                             { val: parseInt(o.amp, 10), ack: true })); // write, V1, V2
-                        break;
-                    case 'amx':
-                        if(o.amx === undefined || o.amx == null) {
-                            await queue.add(() => this.setState('amperePV',                       { val: parseInt(o.amp, 10), ack: true })); // COPY AMP Value to AMX V1
-                        } else {
-                            await queue.add(() => this.setState('amperePV',                       { val: parseInt(o.amx, 10), ack: true })); // write, V1
-                        }
-                        break;
-                    case 'err':
-                        await queue.add(() => this.setState('error',                              { val: parseInt(o.err, 10), ack: true })); // read
-                        break;
-                    case 'ast':
-                        await queue.add(() => this.setState('access_state',                       { val: parseInt(o.ast, 10), ack: true })); // write
+                    case 'acu':
+                        await queue.add(() => this.setState('Status.AmpereAllowed', { val: parseInt(o.acu, 10), ack: true }));
                         break;
                     case 'alw':
-                        if(typeof o.alw == 'boolean')
-                            await queue.add(() => this.setState('allow_charging',                     { val: + o.alw, ack: true })); // V2 (Convert to Integer by using +)
-                        else
-                            await queue.add(() => this.setState('allow_charging',                     { val: parseInt(o.alw, 10), ack: true })); // write, V2
-                        break;
-                    case 'stp':
-                        await queue.add(() => this.setState('stop_state',                         { val: parseInt(o.stp, 10), ack: true })); // write
-                        break;
-                    case 'pha':
-                        await queue.add(() => this.setState('phases',                             { val: parseInt(o.pha, 10), ack: true })); // read
-                        // Split phases in single states
-                        await queue.add(() => this.setState('energy.phase1.preContactorActive',   { val: ((parseInt(o.pha, 10) & preContactorPhase1) == preContactorPhase1), ack: true})); //read
-                        await queue.add(() => this.setState('energy.phase1.postContactorActive',  { val: ((parseInt(o.pha, 10) & postContactorPhase1) == postContactorPhase1), ack: true})); //read
-                        await queue.add(() => this.setState('energy.phase2.preContactorActive',   { val: ((parseInt(o.pha, 10) & preContactorPhase2) == preContactorPhase2), ack: true})); //read
-                        await queue.add(() => this.setState('energy.phase2.postContactorActive',  { val: ((parseInt(o.pha, 10) & postContactorPhase2) == postContactorPhase2), ack: true})); //read
-                        await queue.add(() => this.setState('energy.phase3.preContactorActive',   { val: ((parseInt(o.pha, 10) & preContactorPhase3) == preContactorPhase3), ack: true})); //read
-                        await queue.add(() => this.setState('energy.phase3.postContactorActive',  { val: ((parseInt(o.pha, 10) & postContactorPhase3) == postContactorPhase3), ack: true})); //read
-                        await queue.add(() => this.setState('energy.phase1.voltage',              { val: parseInt(o.nrg[0], 10), ack: true })); // read
-                        break;
-                    case 'nrg':
-                        await queue.add(() => this.setState('energy.phase2.voltage',              { val: parseInt(o.nrg[1], 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.phase3.voltage',              { val: parseInt(o.nrg[2], 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.neutral.voltage',             { val: parseInt(o.nrg[3], 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.phase1.ampere',               { val: (o.nrg[4] / 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.phase2.ampere',               { val: (o.nrg[5] / 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.phase3.ampere',               { val: (o.nrg[6] / 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.phase1.power',                { val: (o.nrg[7] / 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.phase2.power',                { val: (o.nrg[8] / 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.phase3.power',                { val: (o.nrg[9] / 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.neutral.power',               { val: (o.nrg[10] / 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.power',                       { val: (o.nrg[11] / 100), ack: true })); // read
-                        await queue.add(() => this.setState('energy.phase1.power_coefficient',    { val: parseInt(o.nrg[12], 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.phase2.power_coefficient',    { val: parseInt(o.nrg[13], 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.phase3.power_coefficient',    { val: parseInt(o.nrg[14], 10), ack: true })); // read
-                        await queue.add(() => this.setState('energy.neutral.power_coefficient',   { val: parseInt(o.nrg[15], 10), ack: true })); // read
-                        break;
-                    case 'cbl':
-                        await queue.add(() => this.setState('cable_ampere_code',                  { val: parseInt(o.cbl), ack: true })); // read
+                        await queue.add(() => this.setState('Status.IsChargingAllowed', { val: + o.alw, ack: true }));  // API-V2 (Convert to Integer by using +)
                         break;
                     case 'amt':
-                        await queue.add(() => this.setState('avail_ampere',                       { val: parseInt(o.amt, 10), ack: true }));
+                        await queue.add(() => this.setState('Status.AvailableAmpere', { val: parseInt(o.amt, 10), ack: true }));
                         break;
-                    case 'eto':
-                        await queue.add(() => this.setState('energy.total',                       { val: (o.eto / 10), ack: true })); // read
+                    case 'car':
+                        await queue.add(() => this.setState('Status.Car', { val: parseInt(o.car, 10), ack: true }));
                         break;
-                    case 'wst':
-                        await queue.add(() => this.setState('wifi.state',                         { val: parseInt(o.wst, 10), ack: true })); // read
+                    case 'cbl':
+                        await queue.add(() => this.setState('Status.CableAmpereCode', { val: parseInt(o.cbl), ack: true }));
                         break;
-                    case 'txi':
-                        await queue.add(() => this.setState('transmit_interface',                 { val: o.txi, ack: true }));
+                    case 'cus':
+                        await queue.add(() => this.setState('Status.CableLock', { val: parseInt(o.cus), ack: true }));
                         break;
-                    case 'wss':
-                        await queue.add(() => this.setState('wifi.ssid',                          { val: o.wss, ack: true })); // write
+                    case 'err':
+                        await queue.add(() => this.setState('Status.Error', { val: parseInt(o.err, 10), ack: true }));
                         break;
-                    case 'wke':
-                        await queue.add(() => this.setState('wifi.key',                           { val: o.wke, ack: true })); // write
+                    case 'ffb':
+                        await queue.add(() => this.setState('Status.LockFeedback', { val: parseInt(o.ffb, 10), ack: true }));
                         break;
-                    case 'wen':
-                        await queue.add(() => this.setState('wifi.enabled',                       { val: parseInt(o.wen, 10), ack: true })); // write
+                    case 'fsp':
+                        await queue.add(() => this.setState('Status.IsForceSinglePhase', { val: + o.fsp, ack: true }));     // API-V2 (Convert to Integer by using +)
                         break;
-                    case 'cdi':
-                        await queue.add(() => this.setState('cloud_disabled',                     { val: parseInt(o.cdi, 10), ack: true }));
+                    case 'lccfc':
+                        await queue.add(() => this.setState('Status.LastStateChangedFromCharging', { val: parseInt(o.lccfc, 10), ack: true }));
                         break;
-                    case 'wak':
-                        await queue.add(() => this.setState('wifi.hotspot_key',                   { val: o.wak, ack: true })); // write
+                    case 'lccfi':
+                        await queue.add(() => this.setState('Status.LastStateChangedFromIdle', { val: parseInt(o.lccfi, 10), ack: true }));
                         break;
-                    case 'r1x':
-                        await queue.add(() => this.setState('http_flags',                         { val: parseInt(o.r1x, 10), ack: true })); // write
+                    case 'lcctc':
+                        await queue.add(() => this.setState('Status.LastStateChangedToCharging', { val: parseInt(o.lcctc, 10), ack: true }));
                         break;
-                    case 'dws':
-                        await queue.add(() => this.setState('loaded_energy',                      { val: parseInt(o.dws, 10), ack: true })); // read
-                        if(/^050/.test(o.fwv)) {
-                            await queue.add(() => this.setState('loaded_energy_kwh',                  { val: o.dws / 100, ack: true}));
-                        } else {
-                            await queue.add(() => this.setState('loaded_energy_kwh',                  { val: o.dws * 10 / 60 / 60 / 1000, ack: true}));
+                    case 'lck':
+                        await queue.add(() => this.setState('Status.EffectiveLockSetting', { val: parseInt(o.lck, 10), ack: true }));
+                        break;
+                    case 'lfspt':
+                        await queue.add(() => this.setState('Status.LastForceSinglePhaseToggle', { val: parseInt(o.lfspt, 10), ack: true }));
+                        break;
+                    case 'modelStatus':
+                        await queue.add(() => this.setState('Status.ModelStatus', { val: parseInt(o.modelStatus, 10), ack: true }));
+                        break;
+                    case 'pha':
+                        try {
+                            // Split phases in single states
+                            await queue.add(() => this.setState('Energy.Phase1.PreContactorActive',   { val: o.pha[3], ack: true}));
+                            await queue.add(() => this.setState('Energy.Phase1.PostContactorActive',  { val: o.pha[0], ack: true}));
+                            await queue.add(() => this.setState('Energy.Phase2.PreContactorActive',   { val: o.pha[4], ack: true}));
+                            await queue.add(() => this.setState('Energy.Phase2.PostContactorActive',  { val: o.pha[1], ack: true}));
+                            await queue.add(() => this.setState('Energy.Phase3.PreContactorActive',   { val: o.pha[5], ack: true}));
+                            await queue.add(() => this.setState('Energy.Phase3.PostContactorActive',  { val: o.pha[2], ack: true}));
+                        } catch (e) {
+                            const errMsg = e instanceof Error ? e.message : JSON.stringify(e);
+                            this.log.warn('Cloud not evaluate pha array, because of error ' + errMsg);
                         }
                         break;
-                    case 'dwo':
-                        await queue.add(() => this.setState('max_load',                           { val: (o.dwo / 10), ack: true })); // write
+                    case 'pvopt_averagePGrid':
+                        await queue.add(() => this.setState('Status.PVOptGridAverage', { val: o.pvopt_averagePGrid, ack: true }));
                         break;
-                    case 'aho':
-                        await queue.add(() => this.setState('electricity_exchange.min_hours',     { val: parseInt(o.aho, 10), ack: true })); // write
+                    case 'pwm':
+                        await queue.add(() => this.setState('Status.PhaseWishMode', { val: parseInt(o.pwm, 10), ack: true }));
                         break;
-                    case 'afi':
-                        await queue.add(() => this.setState('electricity_exchange.finish_hour',   { val: parseInt(o.afi, 10), ack: true })); // write
+                    case 'rbc':
+                        await queue.add(() => this.setState('Status.RebootCounter', { val: parseInt(o.rbc, 10), ack: true }));
                         break;
-                    case 'azo':
-                        await queue.add(() => this.setState('electricity_exchange.price_zone',    { val: parseInt(o.azo, 10), ack: true }));
+                    case 'rbt':
+                        await queue.add(() => this.setState('Status.RebootTime', { val: parseInt(o.rbt, 10), ack: true }));
                         break;
-                    case 'ama':
-                        await queue.add(() => this.setState('max_ampere',                         { val: parseInt(o.ama, 10), ack: true }));
+                    case 'rfb':
+                        await queue.add(() => this.setState('Status.RelayFeedback', { val: parseInt(o.rfb, 10), ack: true }));
                         break;
-                    case 'fwv':
-                        await queue.add(() => this.setState('firmware_version',                   { val: o.fwv, ack: true })); // read
-                        break;
-                    case 'sse':
-                        await queue.add(() => this.setState('serial_number',                      { val: o.sse, ack: true })); // read
-                        break;
-                    case 'lbr':
-                        await queue.add(() => this.setState('settings.color.led_brightness',      { val: parseInt(o.lbr, 10), ack: true })); // write
-                        break;
-                    case 'al1':
-                        await queue.add(() => this.setState('settings.ampere_level1',             { val: parseInt(o.al1, 10), ack: true })); // write
-                        break;
-                    case 'al2':
-                        await queue.add(() => this.setState('settings.ampere_level2',             { val: parseInt(o.al2, 10), ack: true })); // write
-                        break;
-                    case 'al3':
-                        await queue.add(() => this.setState('settings.ampere_level3',             { val: parseInt(o.al3, 10), ack: true })); // write
-                        break;
-                    case 'al4':
-                        await queue.add(() => this.setState('settings.ampere_level4',             { val: parseInt(o.al4, 10), ack: true })); // write
-                        break;
-                    case 'al5':
-                        await queue.add(() => this.setState('settings.ampere_level5',             { val: parseInt(o.al5, 10), ack: true })); // write
-                        break;
-                    case 'cid':
-                        await queue.add(() => this.setState('settings.color.idle',                { val: '#' + ('000000' + parseInt(o.cid, 10).toString(16)).slice(6), ack: true })); // write
-                        break;
-                    case 'cch':
-                        await queue.add(() => this.setState('settings.color.charging',            { val: '#' + ('000000' + parseInt(o.cch, 10).toString(16)).slice(6), ack: true })); // write
-                        break;
-                    case 'cfi':
-                        await queue.add(() => this.setState('settings.color.finish',              { val: '#' + ('000000' + parseInt(o.cfi, 10).toString(16)).slice(6), ack: true })); // write
-                        break;
-                    case 'tof':
-                        await queue.add(() => this.setState('time_offset',                        { val: parseInt(o.tof, 10), ack: true})); // write
+                    case 'utc':
+                        await queue.add(() => this.setState('Status.UTCTime', { val: o.utc, ack: true }));
                         break;
                     case 'tds':
-                        await queue.add(() => this.setState('time_daylight_saving',               { val: parseInt(o.tds, 10), ack: true })); // write
+                        await queue.add(() => this.setState('Status.DaylightSavingTimeMode', { val: parseInt(o.tds, 10), ack: true }));
                         break;
-                    case 'eca':
-                        // RFID Badges
-                        await queue.add(() => this.setState('rfid.badges.1.consumption',          { val: (o.eca / 10), ack: true })); // read
+                    case 'tof':
+                        await queue.add(() => this.setState('Status.TimeOffset', { val: parseInt(o.tof, 10), ack: true}));
                         break;
-                    case 'ecr':
-                        await queue.add(() => this.setState('rfid.badges.2.consumption',          { val: (o.ecr / 10), ack: true })); // read
+                    case 'tse':
+                        await queue.add(() => this.setState('Status.IsNTPEnabled', { val: o.tse, ack: true}));
                         break;
-                    case 'ecd':
-                        await queue.add(() => this.setState('rfid.badges.3.consumption',          { val: (o.ecd / 10), ack: true })); // read
+                    case 'tsss':
+                        await queue.add(() => this.setState('Status.NTPSyncStatus', { val: parseInt(o.tsss, 10), ack: true}));
                         break;
-                    case 'ec4':
-                        await queue.add(() => this.setState('rfid.badges.4.consumption',          { val: (o.ec4 / 10), ack: true })); // read
+                    // Control
+                    case 'acp':
+                        await queue.add(() => this.setState('Control.AllowChargeBreaks', { val: o.acp, ack: true }));
                         break;
-                    case 'ec5':
-                        await queue.add(() => this.setState('rfid.badges.5.consumption',          { val: (o.ec5 / 10), ack: true })); // read
+                    case 'acs':
+                        await queue.add(() => this.setState('Control.AccessControl', { val: parseInt(o.acs, 10), ack: true}));
                         break;
-                    case 'ec6':
-                        await queue.add(() => this.setState('rfid.badges.6.consumption',          { val: (o.ec6 / 10), ack: true })); // read
+                    case 'ama':
+                        await queue.add(() => this.setState('Control.MaxCurrent', { val: parseInt(o.ama, 10), ack: true}));
                         break;
-                    case 'ec7':
-                        await queue.add(() => this.setState('rfid.badges.7.consumption',          { val: (o.ec7 / 10), ack: true })); // read
+                    case 'amp':
+                        await queue.add(() => this.setState('Control.CurrentSetpoint', { val: parseInt(o.amp, 10), ack: true}));
                         break;
-                    case 'ec8':
-                        await queue.add(() => this.setState('rfid.badges.8.consumption',          { val: (o.ec8 / 10), ack: true })); // read
+                    case 'dwo':
+                        await queue.add(() => this.setState('Control.MaxEnergyLoad', { val: o.dwo / 1000, ack: true }));
                         break;
-                    case 'ec9':
-                        await queue.add(() => this.setState('rfid.badges.9.consumption',          { val: (o.ec9 / 10), ack: true })); // read
+                    case 'fmt':
+                        await queue.add(() => this.setState('Control.MinChargeTime', { val: o.fmt / 1000, ack: true}));
                         break;
-                    case 'ec1':
-                        await queue.add(() => this.setState('rfid.badges.10.consumption',         { val: (o.ec1 / 10), ack: true })); // read
+                    case 'frc':
+                        await queue.add(() => this.setState('Control.ForceState', { val: parseInt(o.frc, 10), ack: true}));
                         break;
-                    case 'rca':
-                        await queue.add(() => this.setState('rfid.badges.1.id',                   { val: o.rca, ack: true })); // read
+                    case 'fst':
+                        await queue.add(() => this.setState('Control.StartPower', { val: o.fst, ack: true }));
                         break;
-                    case 'rcr':
-                        await queue.add(() => this.setState('rfid.badges.2.id',                   { val: o.rcr, ack: true })); // read
+                    case 'fup':
+                        await queue.add(() => this.setState('Control.UsePVSurplusOnly', { val: o.fup, ack: true}));
                         break;
-                    case 'rcd':
-                        await queue.add(() => this.setState('rfid.badges.3.id',                   { val: o.rcd, ack: true })); // read
+                    case 'lmo':
+                        await queue.add(() => this.setState('Control.LogicMode', { val: parseInt(o.lmo, 10), ack: true}));
                         break;
-                    case 'rc4':
-                        await queue.add(() => this.setState('rfid.badges.4.id',                   { val: o.rc4, ack: true })); // read
+                    case 'mca':
+                        await queue.add(() => this.setState('Control.MinChargeCurrent', { val: parseInt(o.mca, 10), ack: true}));
                         break;
-                    case 'rc5':
-                        await queue.add(() => this.setState('rfid.badges.5.id',                   { val: o.rc5, ack: true })); // read
+                    case 'mci':
+                        await queue.add(() => this.setState('Control.MinChargeInterval', { val: o.mci / 1000, ack: true}));
                         break;
-                    case 'rc6':
-                        await queue.add(() => this.setState('rfid.badges.6.id',                   { val: o.rc6, ack: true })); // read
+                    case 'mcpd':
+                        await queue.add(() => this.setState('Control.MinChargeBreakDuration', { val: o.mcpd / 1000, ack: true}));
                         break;
-                    case 'rc7':
-                        await queue.add(() => this.setState('rfid.badges.7.id',                   { val: o.rc7, ack: true })); // read
+                    case 'mptwt':
+                        await queue.add(() => this.setState('Control.MinPhaseToggleWaitTime', { val: o.mptwt / 1000, ack: true}));
                         break;
-                    case 'rc8':
-                        await queue.add(() => this.setState('rfid.badges.8.id',                   { val: o.rc8, ack: true })); // read
+                    case 'mpwst':
+                        await queue.add(() => this.setState('Control.MinPhaseWishSwitchTime', { val: o.mpwst / 1000, ack: true}));
                         break;
-                    case 'rc9':
-                        await queue.add(() => this.setState('rfid.badges.9.id',                   { val: o.rc9, ack: true })); // read
+                    case 'psh':
+                        await queue.add(() => this.setState('Control.PhaseSwitchHysteresis', { val: o.psh, ack: true }));
                         break;
-                    case 'rc1':
-                        await queue.add(() => this.setState('rfid.badges.10.id',                  { val: o.rc1, ack: true })); // read
+                    case 'psm':
+                        await queue.add(() => this.setState('Control.PhaseSwitchMode', { val: parseInt(o.psm, 10), ack: true}));
                         break;
-                    case 'rna':
-                        // RFID Name
-                        await queue.add(() => this.setState('rfid.badges.1.name',                 { val: o.rna, ack: true })); // write
+                    case 'psmd':
+                        await queue.add(() => this.setState('Control.ForceSinglePhaseDuration', { val: o.psmd / 1000, ack: true}));
                         break;
-                    case 'rnm':
-                        await queue.add(() => this.setState('rfid.badges.2.name',                 { val: o.rnm, ack: true })); // write
+                    case 'sdp':
+                        await queue.add(() => this.setState('Control.ButtonAllowForceCharge', { val: parseInt(o.sdp, 10), ack: true}));
                         break;
-                    case 'rne':
-                        await queue.add(() => this.setState('rfid.badges.3.name',                 { val: o.rne, ack: true })); // write
+                    case 'sh':
+                        await queue.add(() => this.setState('Control.StopHysteresis', { val: o.sh, ack: true }));
                         break;
-                    case 'rn4':
-                        await queue.add(() => this.setState('rfid.badges.4.name',                 { val: o.rn4, ack: true })); // write
+                    case 'spl3':
+                        await queue.add(() => this.setState('Control.3PhaseSwitchLevel', { val: parseInt(o.spl3, 10), ack: true }));
                         break;
-                    case 'rn5':
-                        await queue.add(() => this.setState('rfid.badges.5.name',                 { val: o.rn5, ack: true })); // write
+                    case 'ust':
+                        await queue.add(() => this.setState('Control.UnlockSetting', { val: parseInt(o.ust, 10), ack: true}));
                         break;
-                    case 'rn6':
-                        await queue.add(() => this.setState('rfid.badges.6.name',                 { val: o.rn6, ack: true })); // write
+                    case 'trx':
+                        await queue.add(() => this.setState('Control.StartTransaction', { val: parseInt(o.trx, 10), ack: true}));
                         break;
-                    case 'rn7':
-                        await queue.add(() => this.setState('rfid.badges.7.name',                 { val: o.rn7, ack: true })); // write
+                    // DeviceInfo
+                    case 'fwv':
+                        await queue.add(() => this.setState('DeviceInfo.FirmwareVersion', { val: o.fwv, ack: true }));
                         break;
-                    case 'rn8':
-                        await queue.add(() => this.setState('rfid.badges.8.name',                 { val: o.rn8, ack: true })); // write
+                    case 'sse':
+                        await queue.add(() => this.setState('DeviceInfo.SerialNumber', { val: o.sse, ack: true }));
                         break;
-                    case 'rn9':
-                        await queue.add(() => this.setState('rfid.badges.9.name',                 { val: o.rn9, ack: true })); // write
+                    case 'oem':
+                        await queue.add(() => this.setState('DeviceInfo.OEM', { val: o.oem, ack: true }));
                         break;
-                    case 'rn1':
-                        await queue.add(() => this.setState('rfid.badges.10.name',                { val: o.rn1, ack: true })); // write
+                    case 'fna':
+                        await queue.add(() => this.setState('DeviceInfo.NameOfCharger', { val: o.fna, ack: true }));
                         break;
-                    case 'mce':
-                        await queue.add(() => this.setState('mqtt.enabled',                       { val: parseInt(o.mce, 10), ack: true }));
+                    case 'typ':
+                        await queue.add(() => this.setState('DeviceInfo.DeviceType', { val: o.typ, ack: true }));
                         break;
-                    case 'mcs':
-                        await queue.add(() => this.setState('mqtt.server',                        { val: o.mcs, ack: true }));
+                    case 'var':
+                        await queue.add(() => this.setState('DeviceInfo.DeviceVariant', { val: parseInt(o.var, 10), ack: true}));
                         break;
-                    case 'mcp':
-                        await queue.add(() => this.setState('mqtt.port',                          { val: o.mcp, ack: true }));
+                    // Settings
+                    case 'cch':
+                        await queue.add(() => this.setState('Settings.Color.Charging', { val: o.cch, ack: true }));
                         break;
-                    case 'mcu':
-                        await queue.add(() => this.setState('mqtt.user',                          { val: o.mcu, ack: true }));
+                    case 'cfi':
+                        await queue.add(() => this.setState('Settings.Color.Finished', { val: o.cfi, ack: true }));
                         break;
-                    case 'mck':
-                        await queue.add(() => this.setState('mqtt.key',                           { val: o.mck, ack: true }));
+                    case 'cid':
+                        await queue.add(() => this.setState('Settings.Color.Idle', { val: o.cid, ack: true }));
                         break;
-                    case 'mcc':
-                        await queue.add(() => this.setState('mqtt.connection',                    { val: o.mcc, ack: true }));
+                    case 'cwc':
+                        await queue.add(() => this.setState('Settings.Color.WaitForCar', { val: o.cwc, ack: true }));
                         break;
-                    case 'tmp':
-                        await queue.add(() => this.setState('temperatures.maintemperature',      { val: parseInt(o.tmp, 10), ack: true })); // read
+                    case 'lbr':
+                        await queue.add(() => this.setState('Settings.Color.LedBrightness', { val: parseInt(o.lbr, 10), ack: true }));
                         break;
+                    case 'lse':
+                        await queue.add(() => this.setState('Settings.Color.LedSaveEnergy', { val: o.lse, ack: true }));
+                        break;
+                    case 'clp':
+                        try {
+                            // preset all to 0
+                            await queue.add(() => this.setState('Settings.CurrentLevel1', { val: 0, ack: true }));
+                            await queue.add(() => this.setState('Settings.CurrentLevel2', { val: 0, ack: true }));
+                            await queue.add(() => this.setState('Settings.CurrentLevel3', { val: 0, ack: true }));
+                            await queue.add(() => this.setState('Settings.CurrentLevel4', { val: 0, ack: true }));
+                            await queue.add(() => this.setState('Settings.CurrentLevel5', { val: 0, ack: true }));
+
+                            valueArr = o.clp.toString().split(',');
+
+                            for(let i = 0; i < valueArr.length; i++) {
+                                switch(i) {
+                                    case 0:
+                                        await queue.add(() => this.setState('Settings.CurrentLevel1', { val: Number(valueArr[i]), ack: true }));
+                                        break;
+                                    case 1:
+                                        await queue.add(() => this.setState('Settings.CurrentLevel2', { val: Number(valueArr[i]), ack: true }));
+                                        break;
+                                    case 2:
+                                        await queue.add(() => this.setState('Settings.CurrentLevel3', { val: Number(valueArr[i]), ack: true }));
+                                        break;
+                                    case 3:
+                                        await queue.add(() => this.setState('Settings.CurrentLevel4', { val: Number(valueArr[i]), ack: true }));
+                                        break;
+                                    case 4:
+                                        await queue.add(() => this.setState('Settings.CurrentLevel5', { val: Number(valueArr[i]), ack: true }));
+                                        break;
+                                    default:
+                                        break;
+                                }
+                            }
+                        } catch (e) {
+                            const errMsg = e instanceof Error ? e.message : JSON.stringify(e);
+                            this.log.warn('Cloud not store current level settings array to single values, because of error ' + errMsg);
+                        }
+                        break;
+                    // Temperatures
                     case 'tma':
                         try {
-                            let tempArr = o.tma.toString().split(',');
-                            for(let i = 0; i<tempArr.length; i++) {
-                                const tmpObj = await this.getObjectAsync('temperatures.temperature' + (i+1));
-                                this.log.silly('temperatures.temperature' + (i+1) + ': ' + JSON.stringify(tmpObj));
+                            valueArr = o.tma.toString().split(',');
+
+                            for(let i = 0; i<valueArr.length; i++) {
+
+                                const tmpObj = await this.getObjectAsync('Temperatures.Temperature' + (i+1));
+
+                                this.log.silly('Temperatures.Temperature' + (i+1) + ': ' + JSON.stringify(tmpObj));
+
                                 if ( tmpObj == null) {
                                     const obj = {
-                                        name:       'temperatures.temperature' + (i+1),
+                                        name:       'Temperature' + (i+1),
                                         type:       'number',
                                         read:       true,
                                         write:      false,
                                         role:       'value.temperature',
-                                        desc:       'Temperature Sensor'
+                                        desc:       'Temperature Sensor',
+                                        unit:       '°C'
                                     };
-                                    this.log.info('Object not found, try to create: temperatures.temperature' + (i+1));
+
+                                    this.log.info('Object not found, try to create: Temperatures.Temperature' + (i+1));
                                     // @ts-ignore
-                                    this.createState('', 'temperatures', 'temperature' + (i+1), obj, {id: '', property: ''} , (e, o) => {
+                                    this.createState('', 'Temperatures', 'Temperature' + (i+1), obj, {id: '', property: ''} , (e, o) => {
                                         this.log.debug('Callback with ' + JSON.stringify(o) + ' Error: ' + JSON.stringify(e));
                                     });
                                 } else {
-                                    // this.log.silly("Object found, try to update: temperatures.temperature" + (i+1));
-                                    await queue.add(() => this.setState('temperatures.temperature' + (i+1), { val: Number(tempArr[i]), ack: true}));
+                                    await queue.add(() => this.setState('Temperatures.Temperature' + (i+1), { val: Number(valueArr[i]), ack: true}));
                                 }
                             }
                         } catch (e) {
@@ -839,64 +730,176 @@ class GoE extends utils.Adapter {
                             this.log.warn('Cloud not store temperature array to single values, because of error ' + errMsg);
                         }
                         break;
-                    case 'adi':
-                        await queue.add(() => this.setState('adapter_in',                         { val: parseInt(o.adi, 10), ack: true })); // read
-                        break;
-                    case 'uby':
-                        await queue.add(() => this.setState('unlocked_by',                        { val: parseInt(o.uby, 10), ack: true })); // read
-                        break;
-                    case 'lse':
-                        await queue.add(() => this.setState('settings.color.led_save_energy',     { val: parseInt(o.lse, 10), ack: true })); // write
-                        break;
-                    case 'ust':
-                        await queue.add(() => this.setState('unlock_state',                       { val: parseInt(o.ust, 10), ack: true })); // write
-                        break;
-                    case 'dto':
-                        await queue.add(() => this.setState('electricity_exchange.balance_time',  { val: parseInt(o.dto, 10), ack: true })); // write
+                    // Energy
+                    case 'nrg':
+                        await queue.add(() => this.setState('Energy.Phase1.Voltage', { val: parseInt(o.nrg[0], 10), ack: true }));
+                        await queue.add(() => this.setState('Energy.Phase2.Voltage', { val: parseInt(o.nrg[1], 10), ack: true }));
+                        await queue.add(() => this.setState('Energy.Phase3.Voltage', { val: parseInt(o.nrg[2], 10), ack: true }));
+                        await queue.add(() => this.setState('Energy.Neutral.Voltage',{ val: parseInt(o.nrg[3], 10), ack: true }));
+                        await queue.add(() => this.setState('Energy.Phase1.Current', { val: parseInt(o.nrg[4], 10), ack: true }));
+                        await queue.add(() => this.setState('Energy.Phase2.Current', { val: parseInt(o.nrg[5], 10), ack: true }));
+                        await queue.add(() => this.setState('Energy.Phase3.Current', { val: parseInt(o.nrg[6], 10), ack: true }));
+                        await queue.add(() => this.setState('Energy.Phase1.Power',   { val: (o.nrg[7] / 1000), ack: true }));
+                        await queue.add(() => this.setState('Energy.Phase2.Power',   { val: (o.nrg[8] / 1000), ack: true }));
+                        await queue.add(() => this.setState('Energy.Phase3.Power',   { val: (o.nrg[9] / 1000), ack: true }));
+                        await queue.add(() => this.setState('Energy.Neutral.Power',  { val: (o.nrg[10] / 1000), ack: true }));
+                        await queue.add(() => this.setState('Energy.TotalPower',     { val: (o.nrg[11] / 1000), ack: true }));
+                        await queue.add(() => this.setState('Energy.Phase1.PowerCoefficient',  { val: parseInt(o.nrg[12], 10), ack: true }));
+                        await queue.add(() => this.setState('Energy.Phase2.PowerCoefficient',  { val: parseInt(o.nrg[13], 10), ack: true }));
+                        await queue.add(() => this.setState('Energy.Phase3.PowerCoefficient',  { val: parseInt(o.nrg[14], 10), ack: true }));
+                        await queue.add(() => this.setState('Energy.Neutral.PowerCoefficient', { val: parseInt(o.nrg[15], 10), ack: true }));
                         break;
                     case 'nmo':
-                        await queue.add(() => this.setState('energy.norway_mode',                 { val: parseInt(o.nmo, 10), ack: true })); // write
+                        await queue.add(() => this.setState('Energy.NorwayMode', { val: parseInt(o.nmo, 10), ack: true }));
                         break;
-                    case 'sch':
-                        await queue.add(() => this.setState('scheduler_settings',                 { val: o.sch, ack: true }));
+                    // RFID
+                    case 'cards':
+                        try {
+                            await queue.add(() => this.setState('RFID.Badges.1.Consumption', { val: o.cards[0].energy / 1000, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.1.IsConfigured', { val: o.cards[0].cardId, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.1.Name', { val: o.cards[0].name, ack: true }));
+
+                            await queue.add(() => this.setState('RFID.Badges.2.Consumption', { val: o.cards[1].energy / 1000, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.2.IsConfigured', { val: o.cards[1].cardId, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.2.Name', { val: o.cards[1].name, ack: true }));
+
+                            await queue.add(() => this.setState('RFID.Badges.3.Consumption', { val: o.cards[2].energy / 1000, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.3.IsConfigured', { val: o.cards[2].cardId, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.3.Name', { val: o.cards[2].name, ack: true }));
+
+                            await queue.add(() => this.setState('RFID.Badges.4.Consumption', { val: o.cards[3].energy / 1000, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.4.IsConfigured', { val: o.cards[3].cardId, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.4.Name', { val: o.cards[3].name, ack: true }));
+
+                            await queue.add(() => this.setState('RFID.Badges.5.Consumption', { val: o.cards[4].energy / 1000, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.5.IsConfigured', { val: o.cards[4].cardId, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.5.Name', { val: o.cards[4].name, ack: true }));
+
+                            await queue.add(() => this.setState('RFID.Badges.6.Consumption', { val: o.cards[5].energy / 1000, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.6.IsConfigured', { val: o.cards[5].cardId, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.6.Name', { val: o.cards[5].name, ack: true }));
+
+                            await queue.add(() => this.setState('RFID.Badges.7.Consumption', { val: o.cards[6].energy / 1000, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.7.IsConfigured', { val: o.cards[6].cardId, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.7.Name', { val: o.cards[6].name, ack: true }));
+
+                            await queue.add(() => this.setState('RFID.Badges.8.Consumption', { val: o.cards[7].energy / 1000, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.8.IsConfigured', { val: o.cards[7].cardId, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.8.Name', { val: o.cards[7].name, ack: true }));
+
+                            await queue.add(() => this.setState('RFID.Badges.9.Consumption', { val: o.cards[8].energy / 1000, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.9.IsConfigured', { val: o.cards[8].cardId, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.9.Name', { val: o.cards[8].name, ack: true }));
+
+                            await queue.add(() => this.setState('RFID.Badges.10.Consumption', { val: o.cards[9].energy / 1000, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.10.IsConfigured', { val: o.cards[9].cardId, ack: true }));
+                            await queue.add(() => this.setState('RFID.Badges.10.Name', { val: o.cards[9].name, ack: true }));
+                        }
+                        catch (e) {
+                            const errMsg = e instanceof Error ? e.message : JSON.stringify(e);
+                            this.log.warn('Cloud not store cards array to single values, because of error ' + errMsg);
+                        }
                         break;
-                    case 'sdp':
-                        await queue.add(() => this.setState('scheduler_double_press',             { val: parseInt(o.sdp, 10), ack: true })); //
+                    // WIFI
+                    case 'wst':
+                        await queue.add(() => this.setState('WIFI.State', { val: parseInt(o.wst, 10), ack: true }));
                         break;
-                    case 'lch':
-                    case 'loa':
-                    case 'lof':
-                    case 'log':
-                    case 'lop':
-                    case 'fsp':
-                    case 'lom':
-                    case 'lot':
+                    case 'wcb':
+                        await queue.add(() => this.setState('WIFI.MAC_ADR', { val: o.wcb, ack: true }));
+                        break;
+                    case 'wsms':
+                        await queue.add(() => this.setState('WIFI.StateMachineState', { val: parseInt(o.wsms, 10), ack: true }));
+                        break;
+                    case 'ccw':
+                        if(o.ccw !== undefined && o.ccw != null) {
+
+                            await queue.add(() => this.setState('WIFI.SSID', { val: o.ccw.ssid, ack: true }));
+                            await queue.add(() => this.setState('WIFI.EncryptionType', { val: parseInt(o.ccw.encryptionType, 10), ack: true }));
+                            await queue.add(() => this.setState('WIFI.IPAddress', { val: o.ccw.ip, ack: true }));
+                            await queue.add(() => this.setState('WIFI.Netmask', { val: o.ccw.netmask, ack: true }));
+                        }
+                        break;
+                    // PowerManagement
                     case 'loe':
-                        // These codes will not proceed yet.
+                        await queue.add(() => this.setState('PowerManagement.IsEnabled', { val: o.loe, ack: true }));
+                        break;
+                    case 'lof':
+                        await queue.add(() => this.setState('PowerManagement.FallbackCurrent', { val: parseInt(o.lof, 10), ack: true }));
+                        break;
+                    case 'log':
+                        await queue.add(() => this.setState('PowerManagement.GroupId', { val: o.log, ack: true }));
+                        break;
+                    case 'lop':
+                        await queue.add(() => this.setState('PowerManagement.Priority', { val: parseInt(o.lop, 10), ack: true }));
+                        break;
+                    case 'lot':
+                        await queue.add(() => this.setState('PowerManagement.TotalCurrent', { val: parseInt(o.lot, 10), ack: true }));
+                        break;
+                    case 'loty':
+                        await queue.add(() => this.setState('PowerManagement.Type', { val: parseInt(o.loty, 10), ack: true }));
                         break;
                     default:
-                        this.log.info('Not supported key: ' + key + ' Please inform https://github.com/MK-2001/ioBroker.go-e/issues/new/choose');
+                        this.log.info('Not supported key: ' + key);
                 }
             }
             // Write the whole object for debugging in a State
-            // await queue.add(() => this.setObjectNotExists("stateObject", o));
+            await queue.add(() => this.setState('stateObject', { val: JSON.stringify(o), ack: true }));
+
         } catch(e) {
             const errMsg = e instanceof Error ? e.message : JSON.stringify(e);
             const errStack = e instanceof Error ? e.stack : '';
-            this.log.warn('Error in go.e: ' + JSON.stringify(errMsg) + '; Stack: ' + errStack);
+            this.log.warn('Error in go.e processStatusObjectAPIV2: ' + JSON.stringify(errMsg) + '; Stack: ' + errStack);
         }
     }
+
+    /**
+     * Process a default status response as descibed in the api documentation of go-eCharger
+     * @param {object} o
+     */
+    async processStatusObjectAPIV1(o) {
+        try {
+            // Allows only 4 asnychronous calls others are queued
+            const queue = new PQueue({concurrency: 4});
+
+            for (const [key, value] of Object.entries(o)) {
+                //console.log(`${key}: ${value}`);
+                switch (key) {
+                    case 'amx':
+                        if(o.amx === undefined || o.amx == null) {
+                            await queue.add(() => this.setState('Control.CurrentSetpointV1', { val: parseInt(o.amp, 10), ack: true }));
+                        } else {
+                            await queue.add(() => this.setState('Control.CurrentSetpointV1', { val: parseInt(o.amx, 10), ack: true }));
+                        }
+                        break;
+                    case 'ast':
+                        await queue.add(() => this.setState('Control.AccessState', { val: parseInt(o.ast, 10), ack: true }));
+                        break;
+                    case 'uby':
+                        await queue.add(() => this.setState('Status.UnlockedBy', { val: parseInt(o.uby, 10), ack: true }));
+                        break;
+                    default:
+                        break;
+                }
+            }
+        } catch(e) {
+            const errMsg = e instanceof Error ? e.message : JSON.stringify(e);
+            const errStack = e instanceof Error ? e.stack : '';
+            this.log.warn('Error in go.e processStatusObjectAPIV1 : ' + JSON.stringify(errMsg) + '; Stack: ' + errStack);
+        }
+    }
+
     /**
      *
      * @param {string} id
      * @param {string | number | boolean} value
      */
-    setValue(id, value) {
-        this.log.info('Set value ' + value + ' of id ' + id);
+    setValueAPIV1(id, value) {
+        this.log.info('Set API-V1 value ' + value + ' of id ' + id);
+
         axios.get('http://' + this.config.serverName + '/mqtt?payload=' + id + '=' + value)
             .then(o => {
                 this.log.debug(o.status + ' with message: ' + o.statusText);
-                this.processStatusObject(o.data);
+                this.processStatusObjectAPIV1(o.data);
             })
             .catch(err => {
                 this.log.error(err.message + ' at ' + id + ' / ' + value);
@@ -906,427 +909,30 @@ class GoE extends utils.Adapter {
     /**
      * Set values via API Version 2
      * @param {string} id
-     * @param {string | number | boolean} value
+     * @param {string | number | boolean | array} value
+     * @param {string} stateName
      */
-    setValueV2(id, value) {
-        if(this.config.apiVersion == 2) {
-            this.log.info('Set value V2 ' + value + ' of id ' + id);
-            if(typeof value === 'string') {
-                value = '"' + value + '"';
-            }
-            this.log.debug('call ' + 'http://' + this.config.serverName + '/api/set?' + id + '=' + value);
-            return axios.get('http://' + this.config.serverName + '/api/set?' + id + '=' + value)
-                .then(o => {
-                    this.log.debug(o.status + ' with message: ' + o.statusText);
-                    // this.processStatusObject(o.data);
-                    // Response of V2 does not have all data.
-                })
-                .catch(err => {
-                    this.log.error(err.message + ' at ' + id + ' / ' + value + ' with error message ' + JSON.stringify(err));
-                });
-        } else {
-            return Promise.reject(new Error('Api V2 is not enabled'));
+    setValueAPIV2(id, value, stateName) {
+        this.log.info('Set API-V2 value ' + value + ' of id ' + id);
+
+        if(typeof value === 'string') {
+            value = '"' + value + '"';
         }
+        this.log.debug('call ' + 'http://' + this.config.serverName + '/api/set?' + id + '=' + value);
+        return axios.get('http://' + this.config.serverName + '/api/set?' + id + '=' + value)
+            .then(o => {
+                this.log.debug(o.status + ' with message: ' + o.statusText);
+
+                // this.processStatusObjectAPIV2(o.data);
+                // Response of V2 does not have all data.
+                // thats why state is set to state ack=true here
+                this.setState(stateName, {ack:true});
+            })
+            .catch(err => {
+                this.log.error(err.message + ' at ' + id + ' / ' + value + ' with error message ' + JSON.stringify(err));
+            });
     }
 
-    /**
-     * Set max amp to amx or amp based on firmware
-     * @param {number} maxAmp
-     */
-    async setAmp(maxAmp) {
-        // Get Firmware Version if amx is available
-        const fw = await this.getStateAsync('firmware_version');
-        let maxSetAmp = this.config.maxAmp;
-        if(!maxSetAmp) {
-            this.log.warn('Maximum Amperes not set in settings. Use of 16 amperes instead.');
-            maxSetAmp = 16;
-        }
-        let amp = '';
-        let ampStr = '';
-        if(fw != undefined && fw != null && fw.val != null && parseInt(fw.val.toString()) > 33) {
-            // Use AMX insted of AMP. Becaus the EEPROM of amp is only 100.000 times writeable
-            // Available by firmware > 033
-            amp = 'amx';
-            ampStr = 'amperePV';
-        } else {
-            amp = 'amp';
-            ampStr = 'ampere';
-        }
-        if(maxAmp < 6) {
-            // The smallest value is 6 amperes
-            this.setValue(amp, 6);
-            this.setState(ampStr, { val: 6, ack: true });
-            // this.log.debug("set maxAmperes (" + amp + "): 6 amperes");
-        } else if(maxAmp < maxSetAmp) {
-            this.setValue(amp, maxAmp);
-            this.setState(ampStr, { val: Number(maxAmp), ack: true });
-            // this.log.debug("set maxAmperes (" + amp + "): " + maxAmp + " amperes" );
-        } else {
-            // The maximum is 32 Amperes and is defined in Settings
-            this.setValue(amp, maxSetAmp);
-            this.setState(ampStr, { val: Number(maxSetAmp), ack: true });
-            // this.log.debug("set maxAmperes (" + amp + "): " + maxSetAmp + " amperes");
-        }
-    }
-
-    /**
-     * Set the maximum ampere level to the device by using watts. But not Updates it more than x seconds. Setting ampUpdateInterval
-     * @param {number} watts
-     */
-    async updateAmpLevel(watts) {
-        if (!this.ampTimer) {
-            this.ampTimer = setTimeout(() => {
-                this.ampTimer = null;
-            }, this.config.ampUpdateInterval * 1000);
-            try {
-                // San for active phases on Adapter
-                const prePhase1   = await this.getStateAsync('energy.phase1.preContactorActive');
-                const prePhase2   = await this.getStateAsync('energy.phase2.preContactorActive');
-                const prePhase3   = await this.getStateAsync('energy.phase3.preContactorActive');
-                const avgVoltage1 = await this.getStateAsync('energy.phase1.voltage');
-                const avgVoltage2 = await this.getStateAsync('energy.phase2.voltage');
-                const avgVoltage3 = await this.getStateAsync('energy.phase3.voltage');
-                const curAmpPha1  = await this.getStateAsync('energy.phase1.ampere');
-                const curAmpPha2  = await this.getStateAsync('energy.phase2.ampere');
-                const curAmpPha3  = await this.getStateAsync('energy.phase3.ampere');
-                const car         = await this.getStateAsync('car');
-
-                if(prePhase1 === null || prePhase1 === undefined || prePhase1.val === null ||
-                   prePhase2 === null || prePhase2 === undefined || prePhase2.val === null ||
-                   prePhase3 === null || prePhase3 === undefined || prePhase3.val === null ) {
-                    this.log.error('Not all required information about the phases are found. Required Values are: energy.phaseX.preContactorActive');
-                    return;
-                }
-                if(avgVoltage1 === null || avgVoltage1 === undefined || avgVoltage1.val === null ||
-                   avgVoltage2 === null || avgVoltage2 === undefined || avgVoltage2.val === null ||
-                   avgVoltage3 === null || avgVoltage3 === undefined || avgVoltage3.val === null ) {
-                    this.log.error('Not all required information about the phases are found. Required Values are: energy.phaseX.voltage');
-                    return;
-                }
-                if(curAmpPha1 === null || curAmpPha1 === undefined || curAmpPha1.val === null ||
-                   curAmpPha2 === null || curAmpPha2 === undefined || curAmpPha2.val === null ||
-                   curAmpPha3 === null || curAmpPha3 === undefined || curAmpPha3.val === null ) {
-                    this.log.error('Not all required information about the phases are found. Required Values are: energy.phaseX.ampere');
-                    return;
-                }
-                if(car === null || car === undefined || car.val === null) {
-                    this.log.error('Not all required information about the phases are found. Required Values are: car');
-                    return;
-                }
-
-                // Check which & how many phases are used for loading and summarize of these phases the volts
-                let sumVolts = 0;
-                if(car.val === 2) {
-                    if(Number(curAmpPha1.val) > 0) {
-                        sumVolts += parseInt(avgVoltage1.val.toString());
-                    }
-                    if(Number(curAmpPha2.val) > 0) {
-                        sumVolts += parseInt(avgVoltage2.val.toString());
-                    }
-                    if(Number(curAmpPha3.val) > 0) {
-                        sumVolts += parseInt(avgVoltage3.val.toString());
-                    }
-                } else {
-                    sumVolts = Math.round((prePhase1.val === true ? parseInt(avgVoltage1.val.toString(), 10) : 0 ) +
-                                (prePhase2.val === true ? parseInt(avgVoltage2.val.toString(), 10) : 0 ) +
-                                (prePhase3.val === true ? parseInt(avgVoltage3.val.toString(), 10) : 0 ));
-                }
-
-                this.log.debug('Total '+ (car.val == 2 ? 'used ':'available ') + sumVolts + ' volts');
-                const maxAmp = Math.round(watts/sumVolts);
-                this.log.debug('Resulting max of ' + maxAmp + ' Ampere');
-
-                this.setAmp(maxAmp);
-            } catch (e) {
-                const errMsg = e instanceof Error ? e.message : JSON.stringify(e);
-                this.log.error('Error during set MaxWatts: ' + errMsg);
-            }
-        } else {
-            // Still existing Block-Timer
-            this.log.silly('MaxWatts ignored. You are sending to fast! Update interval in settings is currently set to: ' + this.config.ampUpdateInterval);
-        }
-    }
-    /**
-     * Adjust the Ampere Level by set the amount of watts
-     */
-    async adjustAmpLevelInWatts(changeWatts) {
-        if (!this.ampTimer) {
-            this.ampTimer = setTimeout(() => {
-                this.ampTimer = null;
-            }, this.config.ampUpdateInterval * 3000);
-            const loadWith6AAtLeast = this.config.loadWith6AAtLeast;
-            try {
-                const phaseSwitchWatts = this.config.phaseSwitchWatts || 4200;
-                let phaseSwitchModeBuffer = await this.getStateAsync('phaseSwitchModeBuffer');
-                if(phaseSwitchModeBuffer === null || phaseSwitchModeBuffer === undefined || phaseSwitchModeBuffer.val === null) {
-                    this.log.warn('adjustAmpLevelInWatts: Not all required information about the phases are found. Required Values are: phaseSwitchModeBuffer; Will use 0;');
-                    phaseSwitchModeBuffer = { val: 0, ack: true, ts: 0, from: '', lc: 0};
-                }
-                const phaseSwitchMode = await this.getStateAsync('phaseSwitchMode');
-                if(phaseSwitchMode === null || phaseSwitchMode === undefined || phaseSwitchMode.val === null) {
-                    this.log.error('adjustAmpLevelInWatts: Not all required information about the phases are found. Required Values are: phaseSwitchMode');
-                    return;
-                }
-                const phaseSwitchModeEnabled = await this.getStateAsync('phaseSwitchModeEnabled');
-                if(phaseSwitchModeEnabled === null || phaseSwitchModeEnabled === undefined || phaseSwitchModeEnabled.val === null) {
-                    this.log.error('adjustAmpLevelInWatts: Not all required information about the phases are found. Required Values are: phaseSwitchModeEnabled');
-                    return;
-                }
-                const avgVoltage1 = await this.getStateAsync('energy.phase1.voltage');
-                if(avgVoltage1 === null || avgVoltage1 === undefined || avgVoltage1.val === null) {
-                    this.log.error('adjustAmpLevelInWatts: Not all required information about the phases are found. Required Values are: eneregy.phase1.voltage');
-                    return;
-                }
-                const avgVoltage2 = await this.getStateAsync('energy.phase2.voltage');
-                if(avgVoltage2 === null || avgVoltage2 === undefined || avgVoltage2.val === null) {
-                    this.log.error('adjustAmpLevelInWatts: Not all required information about the phases are found. Required Values are: eneregy.phase2.voltage');
-                    return;
-                }
-                const avgVoltage3 = await this.getStateAsync('energy.phase3.voltage');
-                if(avgVoltage3 === null || avgVoltage3 === undefined || avgVoltage3.val === null) {
-                    this.log.error('adjustAmpLevelInWatts: Not all required information about the phases are found. Required Values are: eneregy.phase3.voltage');
-                    return;
-                }
-                const curAmpPha1 = await this.getStateAsync('energy.phase1.ampere');
-                if(curAmpPha1 === null || curAmpPha1 === undefined || curAmpPha1.val === null) {
-                    this.log.error('adjustAmpLevelInWatts: Not all required information about the phases are found. Required Values are: energy.phase1.ampere');
-                    return;
-                }
-                const curAmpPha2 = await this.getStateAsync('energy.phase2.ampere');
-                if(curAmpPha2 === null || curAmpPha2 === undefined || curAmpPha2.val === null) {
-                    this.log.error('adjustAmpLevelInWatts: Not all required information about the phases are found. Required Values are: energy.phase2.ampere');
-                    return;
-                }
-                const curAmpPha3 = await this.getStateAsync('energy.phase3.ampere');
-                if(curAmpPha3 === null || curAmpPha3 === undefined || curAmpPha3.val === null) {
-                    this.log.error('adjustAmpLevelInWatts: Not all required information about the phases are found. Required Values are: energy.phase3.ampere');
-                    return;
-                }
-                const car = await this.getStateAsync('car');
-                if(car === null || car === undefined || car.val === null) {
-                    this.log.error('adjustAmpLevelInWatts: Not all required information about the phases are found. Required Values are: car');
-                    return;
-                }
-                const allowCharge = await this.getStateAsync('allow_charging');
-                if(allowCharge === null || allowCharge === undefined || allowCharge.val === null) {
-                    this.log.error('adjustAmpLevelInWatts: Not all required information about the phases are found. Required Values are: alw');
-                    return;
-                }
-                // car.val == 2 => Fahrzeug aktiv am laden
-                // car.val == 4  && alw.val == 0 => Fahrszeug pasiert zum laden
-                //  false  || ( true && true)
-                if(!(car.val == 2 || (car.val == 4 && allowCharge.val === 0))) {
-                    this.log.debug('Ignore to change ampere level by watts, because there is no car loading. Car: ' + car.val + '; alw: ' + allowCharge.val);
-                    return;
-                }
-
-
-                let usedPhases = 0;
-                let usedAmperes = 0;
-                let usedWatts = 0;
-                let usedVolts = 0;
-                if(allowCharge.val === 1) {
-                    // Check which phases are currently used
-                    if(Number(curAmpPha1.val) > 0) {
-                        usedVolts += parseInt(avgVoltage1.val.toString(), 10);
-                        usedAmperes += parseInt(curAmpPha1.val.toString(), 10);
-                        usedWatts += parseInt(avgVoltage1.val.toString(), 10) * parseInt(curAmpPha1.val.toString(), 10);
-                        usedPhases += 1;
-                    }
-                    if(Number(curAmpPha2.val) > 0) {
-                        usedVolts += parseInt(avgVoltage2.val.toString(), 10);
-                        usedAmperes += parseInt(curAmpPha2.val.toString(), 10);
-                        usedWatts += parseInt(avgVoltage2.val.toString(), 10) * parseInt(curAmpPha2.val.toString(), 10);
-                        usedPhases += 1;
-                    }
-                    if(Number(curAmpPha3.val) > 0) {
-                        usedVolts += parseInt(avgVoltage3.val.toString(), 10);
-                        usedAmperes += parseInt(curAmpPha3.val.toString(), 10);
-                        usedWatts += parseInt(avgVoltage3.val.toString(), 10) * parseInt(curAmpPha3.val.toString(), 10);
-                        usedPhases += 1;
-                    }
-                } else {
-                    // Wenn derzeit keine Phase zum Laden verwendet wird, wie bei alw = 0;
-                    usedPhases = Number(phaseSwitchMode.val) != 1 ? 3 : 1;
-                    usedVolts = 230 * usedPhases;
-                }
-
-                // Currents Watts + adjustment / average Volts / usedPhases => max Ampere
-                // Example: 3 Phases, 220V , Current 14 A (Adding 2A each Phase)
-                // (9240 W + 1320) / (660 / 3) / 3 => 16 A
-                // Using floor (abrunden) anstatt runden, damit immer etwas übrig bleibt.
-                let maxAmp = Math.floor((usedWatts + changeWatts) / (usedVolts / usedPhases) / usedPhases);
-                this.log.info('Change Amperes: Current used ' + Math.round(usedWatts) +  ' Watts with ' + usedAmperes + ' Ampere (sum) by ' + usedPhases + ' Phases and adjusting this with  ' + changeWatts + ' watts by ' + (usedVolts / usedPhases) + ' Volts (avg) to new max of ' + maxAmp + ' Amperes per Phase; PhaseSwitchLevel: from ' + (phaseSwitchModeEnabled.val ? (phaseSwitchMode.val +  ' at ' + (phaseSwitchMode.val != 1 ? '<' + (Number(phaseSwitchWatts) - Number(phaseSwitchModeBuffer.val)) : '>' + (Number(phaseSwitchWatts) + Number(phaseSwitchModeBuffer.val)))): 'off'));
-                if((usedWatts + changeWatts) > Number(phaseSwitchWatts) + Number(phaseSwitchModeBuffer.val) && phaseSwitchMode.val != 2 && phaseSwitchModeEnabled.val == true) {
-                    // initiate phase switch to 3-phases
-                    this.log.info(`Current Watts ${usedWatts + changeWatts} require Mode 3-phases; current: ${phaseSwitchMode.val}; Change maxAmp from ${maxAmp} to ${Math.round(maxAmp / 3)}`);
-                    await axios.get('/api/set?psm=2')
-                        .then(() => {
-                            this.setState('phaseSwitchMode', {val: 2, ack: true});
-                            maxAmp = Math.round(maxAmp / 3);
-                        })
-                        .catch((e) => {
-                            this.log.error(e);
-                        });
-                } else if((usedWatts + changeWatts) < Number(phaseSwitchWatts) - Number(phaseSwitchModeBuffer.val) && phaseSwitchMode.val != 1) {
-                    // initiate phase switch to 1 phase
-                    if(this.lastPhaseSwitchRequest == null) {
-                        this.lastPhaseSwitchRequest = Date.now();
-                        this.log.debug('Wait to Down phaseSwitch until ' + new Date (this.lastPhaseSwitchRequest + (this.config.timeToWait * 1000)).toISOString());
-                        // set maxAmp to lowerst value:
-                        maxAmp = 6;
-                    } else {
-                        if(this.lastPhaseSwitchRequest + (this.config.timeToWait * 1000) < Date.now()) {
-                            this.log.info(`Current Watts ${usedWatts + changeWatts} require Mode 1-phase; current: ${phaseSwitchMode.val}; Change maxAmp from ${maxAmp} to ${Math.round(maxAmp * 3)}`);
-                            await axios.get('/api/set?psm=1')
-                                .then(() => {
-                                    this.setState('phaseSwitchMode', {val: 1, ack: true});
-                                    maxAmp = maxAmp * 3;
-                                    if(maxAmp < 6)
-                                        maxAmp = 6;
-                                })
-                                .catch((e) => {
-                                    this.log.error(e);
-                                });
-                        } else {
-                            this.log.debug('Wait to Down phaseSwitch until ' + new Date(this.lastPhaseSwitchRequest + (this.config.timeToWait * 1000)).toISOString());
-                        }
-                    }
-                } else {
-                    if(this.lastPhaseSwitchRequest !== null) {
-                        this.lastPhaseSwitchRequest = null;
-                        this.log.silly('Reset wait for lastPhaseSwitchRequest...');
-                    }
-                }
-                if(maxAmp < 6) {
-                    // Allow charge (Ist Auto angehängt und freigabe vorhanden.)
-                    // loadWith6AAtLeast => true; nicht abschalten
-                    if(!loadWith6AAtLeast) {
-                        // prüfe, wann der letzte Stop request gesetzt wurde
-                        if(this.lastStopRequest == null) {
-                            this.lastStopRequest = Date.now();
-                            this.log.silly('Wait to stop until ' + new Date(this.lastStopRequest + (this.config.timeToWait * 1000)).toISOString());
-                            // set maxAmp to lowerst value:
-                            this.setAmp(6);
-                        } else {
-                            if(this.lastStopRequest + (this.config.timeToWait * 1000) < Date.now()) {
-                                if( allowCharge.val !== 0)
-                                    this.setValue('alw', 0);
-                            } else {
-                                this.log.debug('Wait to stop until ' + new Date(this.lastStopRequest + (this.config.timeToWait * 1000)).toISOString());
-                                // set maxAmp to lowerst value:
-                                this.setAmp(6);
-                            }
-                        }
-                    } else {
-                        this.log.debug('Continue because loadWith6AAtLeast is activated.');
-                        this.setAmp(6);
-                    }
-                } else {
-                    if(this.lastStopRequest !== null) {
-                        this.lastStopRequest = null;
-                        this.log.silly('Reset wait for lastStopRequest...');
-                    }
-                    this.setAmp(maxAmp);
-                    if(allowCharge.val == 0)
-                        this.setValue('alw', 1);
-                }
-
-            } catch (e) {
-                const errMsg = e instanceof Error ? e.message : JSON.stringify(e);
-                this.log.error('Error during set adjust Watts: ' + errMsg);
-            }
-
-        } else {
-            // Still existing Block-Timer
-            this.log.silly('MaxWatts ignored. You are sending to fast! Update interval in settings is currently set to: ' + this.config.ampUpdateInterval);
-        }
-    }
-    /**
-     * Get the max Watts from foreign adapters
-     * params: stateObjectId = "[unknown State ID]"
-     */
-    async calculateFromForeignObjects(foreignObj = 'unknown') {
-        try {
-            const allowCharge = await this.getStateAsync('allow_charging');
-            if(allowCharge === null || allowCharge === undefined || allowCharge.val === null) {
-                this.log.error('calculateFromForeignObjects: Not all required information about the phases are found. Required Values are: alw');
-                return;
-            }
-
-            // Check if scheduler is active
-            const stopChargeingEnabled = await this.getStateAsync('schedule.stopChargeingEnabled');
-            const stopChargeingAt = await this.getStateAsync('schedule.stopChargeingAt');
-            if(stopChargeingEnabled !== null && stopChargeingEnabled !== undefined && stopChargeingEnabled.val === true &&
-              stopChargeingAt !== null && stopChargeingAt !== undefined && stopChargeingAt.val != null && !isNaN(Date.parse(stopChargeingAt.val.toString())) && Date.parse(stopChargeingAt.val.toString()) < Date.now()
-            ) {
-                this.log.info('Scheduler does not allow to load after ' + stopChargeingAt.val);
-                if( allowCharge.val !== 0)
-                    this.setValue('alw', 0);
-                return;
-            }
-            // Check is solar load is enabled; Dont act if not.
-            const solarOnly = await this.getStateAsync('solarLoadOnly');
-            if (solarOnly === undefined || solarOnly == null || solarOnly.val == null || solarOnly.val !== true) {
-                this.log.silly(`Solar calculation disabled: ${solarOnly}`);
-                if(solarOnly != undefined && solarOnly != null && solarOnly.val != null && !solarOnly.ack)
-                    this.setState('solarLoadOnly', { val: false, ack: true });
-                return;
-            }
-
-            // Check if SoC Car is enabled
-            const carBatterySoC = await this.getNumberFromForeignObjectId(this.config.carBatterySoCForeignObjectID);
-            const stopChargeingAtCarSoC = await this.getStateAsync('stopChargeingAtCarSoC');
-            if(stopChargeingAtCarSoC != null && stopChargeingAtCarSoC != undefined && stopChargeingAtCarSoC.val === true && carBatterySoC >= 80) {
-                this.log.info('Stop loading over 80% because car SoC is at ' + carBatterySoC);
-                if( allowCharge.val !== 0)
-                    this.setValue('alw', 0);
-                return;
-            }
-
-            const usedPower = await this.getStateAsync('energy.power');
-            // Check if used Power has a value
-            if(usedPower === undefined || usedPower == null || usedPower.val == null) {
-                this.log.debug('No actual energy.power found. Abort recalculation by foreign adapter.');
-                return;
-            }
-
-            let availWatts1 = 0;
-            availWatts1 = availWatts1 + (await this.getNumberFromForeignObjectId(this.config.solarPowerForeignObjectID));
-            if(this.config.solarPowerForeignObjectNegate) {
-                availWatts1 = availWatts1 * -1;
-                this.log.silly('Negate watts of Solar new: ' + availWatts1);
-            }
-            let availWatts2 = availWatts1;
-            if(availWatts1 >= this.config.bufferToSolar) {
-                availWatts2 -= this.config.bufferToSolar;
-            }
-            const houseConsumption = await this.getNumberFromForeignObjectId(this.config.houseConsumptionForeignObjectID);
-            const availWatts3 = availWatts2 - houseConsumption;
-
-            // houseBatteryForeignObjectID - Ladestrom der Hausbatterie
-            // Wenn dieses Fremdobjekt angegeben wird, ist die Priorisierung auf das Laden des Fzg. gesetzt.
-            let houseBattery = await this.getNumberFromForeignObjectId(this.config.houseBatteryForeignObjectID);
-            if(this.config.houseBatteryForeignObjectNegate) {
-                houseBattery *= -1;
-                this.log.silly('Negate watts of battery new: ' + houseBattery);
-            }
-            //if(houseBattery > this.config.bufferToBattery) {
-            //    houseBattery -= this.config.bufferToBattery;
-            //} else {
-            //    houseBattery = 0;
-            //}
-            const availWatts = availWatts3 + houseBattery;
-            // If your home battery contains 3000 Wh use in one hour the whole energy to load.
-            //
-
-            this.log.debug('Incoming request from foreign Object ' + foreignObj + ' with ' + (availWatts - parseInt(usedPower.val.toString(), 10)) + ` Watts. (${availWatts1} solarPower - ${this.config.bufferToSolar} Buffer - ${houseConsumption} House consumption + ${houseBattery} House battery)`);
-            this.adjustAmpLevelInWatts(availWatts - parseInt(usedPower.val.toString(), 10));
-        } catch (err) {
-            const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
-            this.log.error('Error in calculateFromForeignObjects: ' + JSON.stringify(errMsg));
-        }
-    }
     /**
      * get a number from a foreign object id or reply with a default value
      * @param {string} ObjectId
@@ -1346,19 +952,42 @@ class GoE extends utils.Adapter {
             return defaultValue;
         }
     }
+
     /**
-     * set amplevel to button
-     * @param {string} attribute be al1, al2, al3, al4, al5
-     * @param {number} ampLvl is the value to be set
+     * get current level settings and return as array
+     *
      */
-    async setAmpLevelToButton(attribute, ampLvl) {
-        if(ampLvl >= 6 && ampLvl <= 32) {
-            this.setValue(attribute, ampLvl);
-            this.setState(this.translationObject[attribute], { val: ampLvl, ack: true });
-        } else {
-            this.log.warn('Cant set ' + ampLvl + ' to ' + attribute + 'it must be between 6 and 32 ampere');
-        }
+    async getCurrentAmpLevelArray() {
+
+        const valueArr = [0,0,0,0,0];
+
+        try{
+            const Level1 = await this.getStateAsync('Settings.CurrentLevel1');
+            if(Level1 !== undefined && Level1 != null && Level1.val != null) {
+                valueArr[0] = parseInt(Level1.val.toString());
+            }
+            const Level2 = await this.getStateAsync('Settings.CurrentLevel2');
+            if(Level2 !== undefined && Level2 != null && Level2.val != null) {
+                valueArr[1] = parseInt(Level2.val.toString());
+            }
+            const Level3 = await this.getStateAsync('Settings.CurrentLevel3');
+            if(Level3 !== undefined && Level3 != null && Level3.val != null) {
+                valueArr[2] = parseInt(Level3.val.toString());
+            }
+            const Level4 = await this.getStateAsync('Settings.CurrentLevel4');
+            if(Level4 !== undefined && Level4 != null && Level4.val != null) {
+                valueArr[3] = parseInt(Level4.val.toString());
+            }
+            const Level5 = await this.getStateAsync('Settings.CurrentLevel5');
+            if(Level5 !== undefined && Level5 != null && Level5.val != null) {
+                valueArr[4] = parseInt(Level5.val.toString());
+            }
+        } catch(e)
+        // eslint-disable-next-line no-empty
+        { }
+        return valueArr;
     }
+
 }
 
 // @ts-ignore parent is a valid property on module
@@ -1372,3 +1001,4 @@ if (module.parent) {
     // otherwise start the instance directly
     new GoE();
 }
+//# sourceMappingURL=main.js.map

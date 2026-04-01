@@ -22,3 +22,6 @@ admin/i18n/*/flat.txt%
 
 # Requested by iob
 iob_npm.done
+
+# ioBroker dev-server
+.dev-server/

@@ -46,6 +46,9 @@ https://go-e.co/support/
 
 ## Changelog
 
+### 1.0.43
+* Rewritten to only use API-V2 and go-e-hardware PV Surplus
+
 ### 1.0.42
 * Changed Adapter Core
 

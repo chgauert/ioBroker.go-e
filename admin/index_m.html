@@ -66,39 +66,13 @@
             </div>
         </div>
         <div class="row">
-            <div class="col s12 m6 input-field">
+            <div class="col s12 m6">
                 <input type="text" class="value" id="serverName" />
                 <label for="serverName" class="translate">serverName</label>
             </div>
-            <div class="col s12 m6">
-                <select class="value" id="apiVersion">
-                    <option value="1">API V1</option>
-                    <option value="2">API V1+V2</option>
-                </select>
-                <label for="apiVersion" class="translate">apiVersion</label>
-            </div>
-            <div class="col s12 m6">
+            <div class="col s6 m3">
                 <input type="text" class="value" id="serverInterval" />
                 <label for="serverInterval" class="translate">serverInterval</label>
-            </div>
-            <div class="col s12 m6">
-              <input type="text" class="value" id="ampUpdateInterval" />
-              <label for="ampUpdateInterval" class="translate">ampUpdateInterval</label>
-            </div>
-            <div class="col s12 m6">
-              <select class="value" id="maxAmp">
-                <option value="32">32 Ampere</option>
-                <option value="16">16 Ampere</option>
-              </select>
-              <label for="maxAmp" class="translate">maxAmp</label>
-            </div>
-            <div class="col s5 input-field">
-                <input type="checkbox" class="value" id="writeTemperatureArray" />
-                <label for="writeTemperatureArray" class="translate">writeTemperatureArray</label>
-            </div>
-            <div class="col s5 input-field">
-                <input type="checkbox" class="value" id="loadWith6AAtLeast" />
-                <label for="writeTemperatureArray" class="translate">loadWith6AAtLeast</label>
             </div>
         </div>
         <div class="row">
@@ -110,161 +84,115 @@
         <div class="row">
             <div class="col s12 m6">
                 <div class="row">
-                    <div class="col s10 input-field">
+                    <div class="col s10">
                         <div class="row">
                             <div class="col s11">
-                                <input class="value" id="solarPowerForeignObjectID"/>
+                                <input class="value" id="powerToGridForeignObjectID"/>
                             </div>
                             <div class="col s1">
-                                <button id="solarPowerForeignSearch">...</button>
+                                <button id="powerToGridForeignObjectSearch">...</button>
                             </div>
                         </div>
                         <div class="row">
                             <div class="col s12">
-                                <label id="solarPowerLbl" for="solarPowerForeignObjectID" class="translate">solarPowerForeignObjectID</label>
+                                <label id="powerToGridLbl" for="powerToGridForeignObjectID" class="translate">powerToGridForeignObjectID</label>
                             </div>
                         </div>
                     </div>
                     <div class="col s2">
                         <div class="row no-space-grid">
                             <div class="col s12">
-                                <input type="checkbox" class="value" id="solarPowerForeignObjectAck" />
-                                <label for="solarPowerForeignObjectAck" class="translate">onlyAck</label>
+                                <input type="checkbox" class="value" id="powerToGridForeignObjectAck" />
+                                <label for="powerToGridForeignObjectAck" class="translate">onlyAck</label>
                             </div>
                         </div>
                     </div>
                     <div class="col s2">
                         <div class="row no-space-grid">
                             <div class="col s12">
-                                <input type="checkbox" class="value" id="solarPowerForeignObjectNegate" />
-                                <label for="solarPowerForeignObjectNegate" class="translate">Negate</label>
+                                <input type="checkbox" class="value" id="powerToGridForeignObjectNegate" />
+                                <label for="powerToGridForeignObjectNegate" class="translate">negate</label>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
+        </div>
+        <div class="row">
             <div class="col s12 m6">
+                <div class="row">
+                    <div class="col s10">
+                        <div class="row">
+                            <div class="col s11">
+                                <input class="value" id="powerFromPVForeignObjectID"/>
+                            </div>
+                            <div class="col s1">
+                                <button id="powerFromPVForeignObjectSearch">...</button>
+                            </div>
+                            <div class="col s12">
+                                <label id="powerFromPVLbl" for="powerFromPVForeignObjectID" class="translate">powerFromPVForeignObjectID</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col s2">
+                        <div class="row no-space-grid">
+                            <div class="col s12">
+                                <input type="checkbox" class="value" id="powerFromPVForeignObjectAck" />
+                                <label for="powerFromPVForeignObjectAck" class="translate">onlyAck</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col s2">
+                        <div class="row no-space-grid">
+                            <div class="col s12">
+                                <input type="checkbox" class="value" id="powerFromPVForeignObjectNegate" />
+                                <label for="powerFromPVForeignObjectNegate" class="translate">negate</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col s6 m3">
                 <input type="text" class="value" id="bufferToSolar" />
                 <label id="bufferToSolarLbl" for="bufferToSolar" class="translate">bufferToSolar</label>
             </div>
+        </div>
+        <div class="row">            
             <div class="col s12 m6">
                 <div class="row">
                     <div class="col s10">
                         <div class="row">
                             <div class="col s11">
-                                <input class="value" id="houseConsumptionForeignObjectID"/>
+                                <input class="value" id="powerFromBatteryForeignObjectID"/>
                             </div>
                             <div class="col s1">
-                                <button id="houseConsumptionForeignSearch">...</button>
+                                <button id="powerFromBatteryForeignObjectSearch">...</button>
                             </div>
                             <div class="col s12">
-                                <label id="houseConsumptionLbl" for="houseConsumptionForeignObjectID" class="translate">houseConsumptionForeignObjectID</label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col s2">
-                        <input type="checkbox" class="value" id="houseConsumptionForeignObjectAck" />
-                        <label for="onlyAck" class="translate">onlyAck</label>
-                    </div>
-                </div>
-            </div>
-            <div class="col s12 m6">
-                <div class="row">
-                    <div class="col s10">
-                        <div class="row">
-                            <div class="col s11">
-                                <input class="value" id="houseBatteryForeignObjectID"/>
-                            </div>
-                            <div class="col s1">
-                                <button id="houseBatteryForeignSearch">...</button>
-                            </div>
-                            <div class="col s12">
-                                <label id="houseBatteryLbl" for="houseBatteryForeignObjectID" class="translate">houseBatteryForeignObjectID</label>
+                                <label id="powerFromBatteryLbl" for="powerFromBatteryForeignObjectID" class="translate">powerFromBatteryForeignObjectID</label>
                             </div>
                         </div>
                     </div>
                     <div class="col s2">
                         <div class="row no-space-grid">
                             <div class="col s12">
-                                <input type="checkbox" class="value" id="houseBatteryForeignObjectAck" />
-                                <label for="onlyAck" class="translate">onlyAck</label>
+                                <input type="checkbox" class="value" id="powerFromBatteryForeignObjectAck" />
+                                <label for="powerFromBatteryForeignObjectAck" class="translate">onlyAck</label>
                             </div>
                         </div>
                         <div class="row no-space-grid">
                             <div class="col s12">
-                                <input type="checkbox" class="value" id="houseBatteryForeignObjectNegate" />
-                                <label for="houseBatteryForeignObjectNegate" class="translate">Negate</label>
+                                <input type="checkbox" class="value" id="powerFromBatteryForeignObjectNegate" />
+                                <label for="powerFromBatteryForeignObjectNegate" class="translate">Negate</label>
                             </div>
                         </div>
                     </div>
                 </div>
-                <div class="col s12 m6">
-                  <div class="row">
-                      <div class="col s10">
-                          <div class="row">
-                              <div class="col s11">
-                                  <input class="value" id="carBatterySoCForeignObjectID"/>
-                              </div>
-                              <div class="col s1">
-                                  <button id="carBatterySoCForeignSearch">...</button>
-                              </div>
-                              <div class="col s12">
-                                  <label id="houseBatteryLbl" for="carBatterySoCForeignObjectID" class="translate">carBatterySoCForeignObjectID</label>
-                              </div>
-                          </div>
-                      </div>
-                  </div>
             </div>
-            <div class="col s12 m6">
-                <input type="text" class="value" id="timeToWait" />
-                <label id="timeToWaitLbl" for="timeToWait" class="translate">timeToWait</label>
-            </div>
-            <div class="col s12 m6">
+            <div class="col s6 m3">
                 <input type="text" class="value" id="bufferToBattery" />
                 <label id="bufferToBatteryLbl" for="bufferToBattery" class="translate">bufferToBattery</label>
             </div>
-            <div class="col s12 m6">
-                <input type="text" class="value" id="phaseSwitchWatts" />
-                <label id="phaseSwitchWatts" for="phaseSwitchWatts" class="translate">phaseSwitchWatts</label>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col s12">
-                <p>The script is using the following formular:</p>
-                <p><pre>(solarPower - bufferToSolar) {must be lager than 0} - houseConsumtion + (houseBattery - bufferToBattery) {must be larger than 0}</pre></p>
-                <p>This will be used in the function <pre>adjustAmpLevelInWatts</pre></p>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col s12">
-                <h5>API V2 Settings</h5>
-                <p>these settings will only be considered if you are using the API V2</p>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col s12 m6">
-                <select id="selectedAttributes" multiple class="translate value">
-                    <option disabled>Available Attributes</option>
-                </select>
-                <label for="selectedAttributes" class="translate">Ausgewählte Attribute</label>
-            </div>
-        </div>
-        <div class="row">
-          <div class="col s12 m6">
-            <select class="value" id="calcMethod">
-              <option value="iob">IO-Broker</option>
-              <option value="goe">go-e Hardware</option>
-            </select>
-            <label for="calcMethod" class="translate">calcMethod</label>
-          </div>
-          <div class="col s12 m6">
-            <select class="value" id="defaultPSM">
-              <option value="0">Auto</option>
-              <option value="1">1 Phase</option>
-              <option value="2">3 Phases</option>
-            </select>
-            <label for="calcMethod" class="translate">defaultPSM</label>
-          </div>
         </div>
     </div>
 </body>

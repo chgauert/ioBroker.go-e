@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "go-e",
-    "version": "1.0.42",
+    "version": "1.0.43",
     "news": {
+      "1.0.43": {
+        "en": "Rewritten to only use API-V2 and go-e-hardware PV Surplus",
+        "de": "Umbau auf nur API-V2 und go-e-Hardware Überschußladen"
+      },      
       "1.0.42": {
         "en": "Updated Adapter-Core"
       },
@@ -87,27 +91,17 @@
   "native": {
     "serverName": "go-eCharger",
     "serverInterval": 60,
-    "ampUpdateInterval": 30,
-    "writeTemperatureArray": true,
-    "loadWith6AAtLeast": false,
-    "solarPowerForeignObjectID": "",
-    "solarPowerForeignObjectAck": false,
-    "solarPowerForeignObjectNegate": true,
-    "houseConsumptionForeignObjectID": "",
-    "houseConsumptionForeignObjectAck": false,
-    "houseBatteryForeignObjectID": "",
-    "houseBatteryForeignObjectAck": false,
-    "houseBatteryForeignObjectNegate": true,
-    "carBatterySoCForeignObjectID": "",
+    "powerToGridForeignObjectID": "",
+    "powerToGridForeignObjectAck": false,
+    "powerToGridForeignObjectNegate": true,
+    "powerFromPVForeignObjectID": "",
+    "powerFromPVForeignObjectAck": false,
+    "powerFromPVForeignObjectNegate": true,
+    "powerFromBatteryForeignObjectID": "",
+    "powerFromBatteryForeignObjectAck": false,
+    "powerFromBatteryForeignObjectNegate": true,
     "bufferToSolar": 100,
-    "bufferToBattery": 0,
-    "apiVersion": 1,
-    "selectedAttributes": ["alw", "car", "amp"],
-    "maxAmp": 16,
-    "phaseSwitchWatts": 4200,
-    "calcMethod": "iob",
-    "defaultPSM": "2",
-    "timeToWait": 300
+    "bufferToBattery": 0
   },
   "objects": [],
   "instanceObjects": [
@@ -125,7 +119,880 @@
       "native": {}
     },
     {
-      "_id": "settings",
+      "_id": "Statistics",
+      "type": "channel",
+      "common": {
+        "name": "Device statistics",
+        "role": "",
+        "icon": "",
+        "desc": "Channel to provide statistic information"
+      }
+    },   
+    {
+      "_id": "Statistics.LifetimeLoaded",
+      "type": "state",
+      "common": {
+        "name": "Energy loaded in lifetime (eto)",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "Statistics.EnergyLoaded",
+      "type": "state",
+      "common": {
+        "name": "loaded energy in kilo watt hours (wh)",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "Status",
+      "type": "channel",
+      "common": {
+        "name": "Device status",
+        "role": "",
+        "icon": "",
+        "desc": "Channel to provide information about the device status"
+      }
+    },
+    {
+      "_id": "Status.AdapterType",
+      "type": "state",
+      "common": {
+        "name": "adapter type (adi)",
+        "type": "number",
+        "role": "indicator",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "NO_ADAPTER",
+          "1": "16A ADAPTER"
+        }
+      }
+    },
+    {
+      "_id": "Status.AmpereAllowed",
+      "type": "state",
+      "common": {
+        "name": "Allowed ampere value (acu)",
+        "type": "number",
+        "role": "level.current",
+        "read": true,
+        "write": false,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Status.IsChargingAllowed",
+      "type": "state",
+      "common": {
+        "name": "Charging allowed (alw)",
+        "type": "number",
+        "role": "indicator",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "NO",
+          "1": "YES"
+        }
+      }
+    },
+    {
+      "_id": "Status.AvailableAmpere",
+      "type": "state",
+      "common": {
+        "name": "Available Amperes (amt)",
+        "type": "number",
+        "role": "value.current",
+        "read": true,
+        "write": false,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Status.Car",
+      "type": "state",
+      "common": {
+        "name": "PWM Signalisierung (car)",
+        "type": "number",
+        "role": "indicator.working",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "Error/Unknown",
+          "1": "Standby",
+          "2": "Charging",
+          "3": "Wait for car",
+          "4": "Finish, car connected",
+          "5": "Error"
+        }
+      }
+    },
+    {
+      "_id": "Status.CableAmpereCode",
+      "type": "state",
+      "common": {
+        "name": "Cabel ampere code (cbl)",
+        "type": "number",
+        "role": "level.volume",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "no cable",
+          "16": "16 Ampere",
+          "32": "32 Ampere"
+        }
+      }
+    }, 
+    {
+      "_id": "Status.CableLock",
+      "type": "state",
+      "common": {
+        "name": "Cable lock state (cus)",
+        "type": "number",
+        "role": "indicator.working",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "Unknown",
+          "1": "Unlocked",
+          "2": "Unlock failed",
+          "3": "Locked",
+          "4": "Lock Failed",
+          "5": "Lock Unlock Powerout"
+        }        
+      }
+    },
+    {
+      "_id": "Status.Error",
+      "type": "state",
+      "common": {
+        "name": "Error Object (err)",
+        "type": "number",
+        "role": "indicator.maintenance",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "NO ERROR",
+          "1": "FI AC",
+          "2": "FI DC",
+          "3": "PHASE",
+          "4": "OVER VOLTAGE",
+          "5": "OVER AMP",
+          "6": "DIODE",
+          "7": "Pp INVALID",
+          "8": "GROUND INVALID",
+          "9": "CONTACTOR STUCK",
+          "10": "CONTACTOR MISSING",
+          "11": "FI UNKNOWN",
+          "12": "UNKNOWN",
+          "13": "OVER TEMP",
+          "14": "NO COMMUNICATION",
+          "15": "LOCK STUCK OPEN",
+          "16": "LOCK STUCK LOCKED"
+        }
+      }
+    },
+    {
+      "_id": "Status.LockFeedback",
+      "type": "state",
+      "common": {
+        "name": "Lock feedback (ffb)",
+        "type": "number",
+        "role": "indicator.working",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "No problem",
+          "1": "Problem lock",
+          "2": "Problem unlock"
+        }        
+      }
+    },
+    {
+      "_id": "Status.IsForceSinglePhase",
+      "type": "state",
+      "common": {
+        "name": "Force single phase loading requested (fsp)",
+        "type": "number",
+        "role": "indicator",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "NO",
+          "1": "YES"
+        }
+      }
+    },
+    {
+      "_id": "Status.LastStateChangedFromCharging",
+      "type": "state",
+      "common": {
+        "name": "Time in milliseconds of last state change from charging (lccfc)",
+        "type": "number",
+        "role": "level",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Status.LastStateChangedFromIdle",
+      "type": "state",
+      "common": {
+        "name": "Time in milliseconds of last state change from idle (lccfi)",
+        "type": "number",
+        "role": "level",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Status.LastStateChangedToCharging",
+      "type": "state",
+      "common": {
+        "name": "Time in milliseconds of last state change to charging (lcctc)",
+        "type": "number",
+        "role": "level",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Status.EffectiveLockSetting",
+      "type": "state",
+      "common": {
+        "name": "Effective lock setting (lck)",
+        "type": "number",
+        "role": "indicator.working",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "Normal",
+          "1": "Auto unlock",
+          "2": "Always lock",
+          "3": "Force unlock"
+        }        
+      }
+    },
+    {
+      "_id": "Status.LastForceSinglePhaseToggle",
+      "type": "state",
+      "common": {
+        "name": "Time in milliseconds of last single phase toggle (lfspt)",
+        "type": "number",
+        "role": "level",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Status.ModelStatus",
+      "type": "state",
+      "common": {
+        "name": "Reason of charging or not charging (modelStatus)",
+        "type": "number",
+        "role": "indicator.working",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "NotChargingBecauseNoChargeCtrlData",
+          "1": "NotChargingBecauseOvertemperature",
+          "2": "NotChargingBecauseAccessControlWait",
+          "3": "ChargingBecauseForceStateOn",
+          "4": "NotChargingBecauseForceStateOff",
+          "5": "NotChargingBecauseScheduler",
+          "6": "NotChargingBecauseEnergyLimit",
+          "7": "ChargingBecauseAwattarPriceLow",
+          "8": "ChargingBecauseAutomaticStopTestLadung",
+          "9": "ChargingBecauseAutomaticStopNotEnoughTime",
+          "10": "ChargingBecauseAutomaticStop",
+          "11": "ChargingBecauseAutomaticStopNoClock",
+          "12": "ChargingBecausePvSurplus",
+          "13": "ChargingBecauseFallbackGoEDefault",
+          "14": "ChargingBecauseFallbackGoEScheduler",
+          "15": "ChargingBecauseFallbackDefault",
+          "16": "NotChargingBecauseFallbackGoEAwattar",
+          "17": "NotChargingBecauseFallbackAwattar",
+          "18": "NotChargingBecauseFallbackAutomaticStop",
+          "19": "ChargingBecauseCarCompatibilityKeepAlive",
+          "20": "ChargingBecauseChargePauseNotAllowed",
+          "22": "NotChargingBecauseSimulateUnplugging",
+          "23": "NotChargingBecausePhaseSwitch",
+          "24": "NotChargingBecauseMinPauseDuration",
+          "26": "NotChargingBecauseError",
+          "27": "NotChargingBecauseLoadManagementDoesntWant",
+          "28": "NotChargingBecauseOcppDoesntWant",
+          "29": "NotChargingBecauseReconnectDelay",
+          "30": "NotChargingBecauseAdapterBlocking",
+          "31": "NotChargingBecauseUnderfrequencyControl",
+          "32": "NotChargingBecauseUnbalancedLoad",
+          "33": "ChargingBecauseDischargingPvBattery",
+          "34": "NotChargingBecauseGridMonitoring",
+          "35": "NotChargingBecauseOcppFallback"
+        }        
+      }
+    },
+    {
+      "_id": "Status.PhaseWishMode",
+      "type": "state",
+      "common": {
+        "name": "Phase wish mode (pwm)",
+        "type": "number",
+        "role": "indicator.working",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "Force 3-Phase",
+          "1": "Wish 1-Phase",
+          "2": "Wish 3-Phase"
+        }        
+      }
+    },
+    {
+      "_id": "Status.RebootCounter",
+      "type": "state",
+      "common": {
+        "name": "Reboot counter (rbc)",
+        "type": "number",
+        "role": "value.default",
+        "read": true,
+        "write": false
+      }
+    },    
+    {
+      "_id": "Status.RebootTime",
+      "type": "state",
+      "common": {
+        "name": "Time since reboot (rbt)",
+        "type": "number",
+        "role": "value.interval",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Status.RelayFeedback",
+      "type": "state",
+      "common": {
+        "name": "Relay feedback (rfb)",
+        "type": "number",
+        "role": "value.interval",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Status.UTCTime",
+      "type": "state",
+      "common": {
+        "name": "UTC Time (utc)",
+        "role": "",
+        "icon": "",
+        "type": "string",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Status.DaylightSavingTimeMode",
+      "type": "state",
+      "common": {
+        "name": "Daylight saving time mode (tds)",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "None",
+          "1": "EuropeanSummerTime",
+          "2": "UsDaylightTime"
+        }           
+      }
+    },   
+    {
+      "_id": "Status.TimeOffset",
+      "type": "state",
+      "common": {
+        "name": "Timezone in minutes (tof)",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "unit": "min"
+      }
+    },     
+    {
+      "_id": "Status.IsNTPEnabled",
+      "type": "state",
+      "common": {
+        "name": "NTP time server enabled (tse)",
+        "type": "boolean",
+        "def": false,
+        "read": true,
+        "write": false
+      }
+    },    
+    {
+      "_id": "Status.NTPSyncStatus",
+      "type": "state",
+      "common": {
+        "name": "NTP sync status (tsss)",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "Reset",
+          "1": "Completed",
+          "2": "InProgress"
+        }  
+      }
+    },       
+    {
+      "_id": "Status.UnlockedBy",
+      "type": "state",
+      "common": {
+        "name": "Unblocked by RFID-ID API-V1 (uby)",
+        "type": "number",
+        "role": "indicator",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Status.PVOptGridAverage",
+      "type": "state",
+      "common": {
+        "name": "PV surplus grid average (pvopt_averagePGrid)",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false
+      }
+    },   
+    {
+      "_id": "Control",
+      "type": "channel",
+      "common": {
+        "name": "Device control",
+        "role": "",
+        "icon": "",
+        "desc": "Channel to provide the device control parameter"
+      }
+    },
+    {
+      "_id": "Control.AllowChargeBreaks",
+      "type": "state",
+      "common": {
+        "name": "Allow charge breaks (acp)",
+        "type": "boolean",
+        "def": false,
+        "read": true,
+        "write": true
+      }
+    },
+    {
+      "_id": "Control.AccessState",
+      "type": "state",
+      "common": {
+        "name": "Access State API-V1 (ast)",
+        "type": "number",
+        "role": "switch.lock",
+        "read": true,
+        "write": true,
+        "states": {
+          "0": "Open",
+          "1": "Key required",
+          "2": "Price of energy"
+        }
+      }
+    },
+    {
+      "_id": "Control.AccessControl",
+      "type": "state",
+      "common": {
+        "name": "Access control (acs)",
+        "type": "number",
+        "role": "switch.lock",
+        "read": true,
+        "write": true,
+        "states": {
+          "0": "Open",
+          "1": "Wait"
+        }
+      }
+    },
+    {
+      "_id": "Control.MaxCurrent",
+      "type": "state",
+      "common": {
+        "name": "Max. current value (ama)",
+        "type": "number",
+        "role": "level.current",
+        "read": true,
+        "write": true,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Control.CurrentSetpoint",
+      "type": "state",
+      "common": {
+        "name": "Current to use for charging (amp)",
+        "type": "number",
+        "role": "level.current",
+        "read": true,
+        "write": true,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Control.CurrentSetpointV1",
+      "type": "state",
+      "common": {
+        "name": "Current to use for charging API-V1 (amx) (FW > 033 required)",
+        "type": "number",
+        "role": "level.current",
+        "read": true,
+        "write": true,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Control.MaxEnergyLoad",
+      "type": "state",
+      "common": {
+        "name": "Stop after loading specified amount of energy in kWh (dwo)",
+        "type": "number",
+        "role": "level.timer.sleep",
+        "read": true,
+        "write": true,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "Control.MinChargeTime",
+      "type": "state",
+      "common": {
+        "name": "Min time to charge in seconds (fmt)",
+        "type": "number",
+        "role": "level.timer.sleep",
+        "read": true,
+        "write": true,
+        "unit": "s"
+      }
+    },
+    {
+      "_id": "Control.ForceState",
+      "type": "state",
+      "common": {
+        "name": "Force state (frc)",
+        "type": "number",
+        "role": "indicator.working",
+        "read": true,
+        "write": true,
+        "states": {
+          "0": "Neutral",
+          "1": "Off",
+          "2": "On"
+        }   
+      }
+    },
+    {
+      "_id": "Control.StartPower",
+      "type": "state",
+      "common": {
+        "name": "Starting power in Watt (W) (fst)",
+        "type": "number",
+        "role": "",
+        "read": true,
+        "write": true,
+        "unit": "W"
+      }
+    },      
+    {
+      "_id": "Control.UsePVSurplusOnly",
+      "type": "state",
+      "common": {
+        "name": "Use PV surplus (fup)",
+        "type": "boolean",
+        "role": "value.internal",
+        "def": true,
+        "read": true,
+        "write": true
+      }
+    },
+    {
+      "_id": "Control.LogicMode",
+      "type": "state",
+      "common": {
+        "name": "Logic mode (lmo)",
+        "type": "number",
+        "role": "indicator.working",
+        "read": true,
+        "write": true,
+        "states": {
+          "3": "Default",
+          "4": "ECO-Mode",
+          "5": "DailyTrip"
+        }   
+      }
+    },
+    {
+      "_id": "Control.MinChargeCurrent",
+      "type": "state",
+      "common": {
+        "name": "Min charge current to use (mca)",
+        "type": "number",
+        "role": "level.current",
+        "read": true,
+        "write": true,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Control.MinChargeInterval",
+      "type": "state",
+      "common": {
+        "name": "Min charge interval in seconds (mci)",
+        "type": "number",
+        "role": "level.timer.sleep",
+        "read": true,
+        "write": true,
+        "unit": "s"
+      }
+    },
+    {
+      "_id": "Control.MinChargeBreakDuration",
+      "type": "state",
+      "common": {
+        "name": "Min charge break duration in seconds (mcpd)",
+        "type": "number",
+        "role": "level.timer.sleep",
+        "read": true,
+        "write": true,
+        "unit": "s"
+      }
+    },
+    {
+      "_id": "Control.MinPhaseToggleWaitTime",
+      "type": "state",
+      "common": {
+        "name": "Min phase toggle wait time in seconds (mptwt)",
+        "type": "number",
+        "role": "level.timer.sleep",
+        "read": true,
+        "write": true,
+        "unit": "s"
+      }
+    },
+    {
+      "_id": "Control.MinPhaseWishSwitchTime",
+      "type": "state",
+      "common": {
+        "name": "Min phase wish switch time in seconds (mpwst)",
+        "type": "number",
+        "role": "level.timer.sleep",
+        "read": true,
+        "write": true,
+        "unit": "s"
+      }
+    },    
+    {
+      "_id": "Control.PhaseSwitchHysteresis",
+      "type": "state",
+      "common": {
+        "name": "Phase switch hysteresis in Watt (W) (psh)",
+        "type": "number",
+        "role": "",
+        "read": true,
+        "write": true,
+        "unit": "W"
+      }
+    },   
+    {
+      "_id": "Control.PhaseSwitchMode",
+      "type": "state",
+      "common": {
+        "name": "Phase switch Mode (psm)",
+        "role": "",
+        "icon": "",
+        "type": "number",
+        "states": {
+          "0": "Automatic",
+          "1": "Force 1 Phase",
+          "2": "Force 3 Phases"
+        }
+      }
+    },    
+    {
+      "_id": "Control.ForceSinglePhaseDuration",
+      "type": "state",
+      "common": {
+        "name": "Force single phase duration in seconds (psmd)",
+        "type": "number",
+        "role": "level.timer.sleep",
+        "read": true,
+        "write": true,
+        "unit": "s"
+      }
+    },         
+    {
+      "_id": "Control.ButtonAllowForceCharge",
+      "type": "state",
+      "common": {
+        "name": "Allow force charge with button (sdp)",
+        "type": "number",
+        "role": "",
+        "read": true,
+        "write": true,
+        "states": {
+          "0": "AlwaysLock",
+          "1": "LockWhenCarIsConnected",
+          "2": "LockWhenCarIsCharging",
+          "3": "NeverLock"
+        }   
+      }
+    },      
+    {
+      "_id": "Control.StopHysteresis",
+      "type": "state",
+      "common": {
+        "name": "Stop hysteresis in Watt (W) (sh)",
+        "type": "number",
+        "role": "",
+        "read": true,
+        "write": true,
+        "unit": "W"
+      }
+    },      
+    {
+      "_id": "Control.3PhaseSwitchLevel",
+      "type": "state",
+      "common": {
+        "name": "Level when to switch to 3-Phase in (W) (spl3)",
+        "type": "number",
+        "role": "",
+        "read": true,
+        "write": true,
+        "unit": "W"
+      }
+    }, 
+    {
+      "_id": "Control.UnlockSetting",
+      "type": "state",
+      "common": {
+        "name": "Unlock setting (ust)",
+        "type": "number",
+        "role": "level",
+        "read": true,
+        "write": true,
+        "states": {
+          "0": "Normal",
+          "1": "AutoUnlock",
+          "2": "AlwaysLock"
+        }
+      }
+    },
+    {
+      "_id": "Control.StartTransaction",
+      "type": "state",
+      "common": {
+        "name": "Start transaction (trx)",
+        "type": "number",
+        "role": "",
+        "read": true,
+        "write": true
+      }
+    },     
+    {
+      "_id": "DeviceInfo",
+      "type": "channel",
+      "common": {
+        "name": "Version informations",
+        "icon": "",
+        "desc": "Channel to provide version informations"
+      }
+    },
+    {
+      "_id": "DeviceInfo.FirmwareVersion",
+      "type": "state",
+      "common": {
+        "name": "Firmware Version (fwv)",
+        "type": "string",
+        "role": "info.name",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "DeviceInfo.SerialNumber",
+      "type": "state",
+      "common": {
+        "name": "Serial number (sse)",
+        "type": "string",
+        "role": "info.name",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "DeviceInfo.OEM",
+      "type": "state",
+      "common": {
+        "name": "OEM (oem)",
+        "type": "string",
+        "role": "info.name",
+        "read": true,
+        "write": false
+      }
+    },   
+    {
+      "_id": "DeviceInfo.NameOfCharger",
+      "type": "state",
+      "common": {
+        "name": "name of charger (fna)",
+        "type": "string",
+        "role": "",
+        "read": true,
+        "write": true
+      }
+    },    
+    {
+      "_id": "DeviceInfo.DeviceType",
+      "type": "state",
+      "common": {
+        "name": "Device type (typ)",
+        "type": "string",
+        "role": "info.name",
+        "read": true,
+        "write": false
+      }
+    }, 
+    {
+      "_id": "DeviceInfo.DeviceVariant",
+      "type": "state",
+      "common": {
+        "name": "Variant of device (var)",
+        "type": "number",
+        "role": "",
+        "read": true,
+        "write": true,
+        "states": {
+          "11": "11kW / 16A",
+          "22": "22kW / 32A"
+        }
+      }
+    },             
+    {
+      "_id": "Settings",
       "type": "channel",
       "common": {
         "name": "Device Settings",
@@ -135,7 +1002,7 @@
       }
     },
     {
-      "_id": "settings.color",
+      "_id": "Settings.color",
       "type": "channel",
       "common": {
         "name": "Color Settings",
@@ -145,17 +1012,135 @@
       }
     },
     {
-      "_id": "energy",
-      "type": "channel",
+      "_id": "Settings.Color.Charging",
+      "type": "state",
       "common": {
-        "name": "Energy",
-        "role": "",
-        "icon": "",
-        "desc": "Channel to provide information of the energy in all phases"
+        "name": "Color when charging as colorvalue (cch)",
+        "type": "string",
+        "role": "level.color.rgb",
+        "read": true,
+        "write": true
       }
     },
     {
-      "_id": "temperatures",
+      "_id": "Settings.Color.Finished",
+      "type": "state",
+      "common": {
+        "name": "Color when finished as colorvalue (cfi)",
+        "type": "string",
+        "role": "level.color.rgb",
+        "read": true,
+        "write": true
+      }
+    },    
+    {
+      "_id": "Settings.Color.Idle",
+      "type": "state",
+      "common": {
+        "name": "Color when idle as colorvalue (no car connected) (cid)",
+        "type": "string",
+        "role": "level.color.rgb",
+        "read": true,
+        "write": true
+      }
+    },
+    {
+      "_id": "Settings.Color.WaitForCar",
+      "type": "state",
+      "common": {
+        "name": "Color when idle as colorvalue (car connected) (cwc)",
+        "type": "string",
+        "role": "level.color.rgb",
+        "read": true,
+        "write": true
+      }
+    }, 
+
+    {
+      "_id": "Settings.Color.LedBrightness",
+      "type": "state",
+      "common": {
+        "name": "Led Brightness 0-255 (lbr)",
+        "type": "number",
+        "role": "value.brightness",
+        "read": true,
+        "write": true
+      }
+    },
+    {
+      "_id": "Settings.Color.LedSaveEnergy",
+      "type": "state",
+      "common": {
+        "name": "Turn off led after 10 seconds (lse)",
+        "type": "boolean",
+        "role": "",
+        "read": true,
+        "write": true,
+        "def": false
+      }
+    },       
+    {
+      "_id": "Settings.CurrentLevel1",
+      "type": "state",
+      "common": {
+        "name": "Current Level 1 for button on device. (clp[0])",
+        "type": "number",
+        "role": "level.current",
+        "read": true,
+        "write": true,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Settings.CurrentLevel2",
+      "type": "state",
+      "common": {
+        "name": "Current Level 2 for button on device. (clp[1])",
+        "type": "number",
+        "role": "level.current",
+        "read": true,
+        "write": true,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Settings.CurrentLevel3",
+      "type": "state",
+      "common": {
+        "name": "Current Level 3 for button on device. (clp[2])",
+        "type": "number",
+        "role": "level.current",
+        "read": true,
+        "write": true,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Settings.CurrentLevel4",
+      "type": "state",
+      "common": {
+        "name": "Current Level 4 for button on device. (clp[3])",
+        "type": "number",
+        "role": "level.current",
+        "read": true,
+        "write": true,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Settings.CurrentLevel5",
+      "type": "state",
+      "common": {
+        "name": "Current Level 5 for button on device. (clp[4])",
+        "type": "number",
+        "role": "level.current",
+        "read": true,
+        "write": true,
+        "unit": "A"
+      }
+    }, 
+    {
+      "_id": "Temperatures",
       "type": "channel",
       "common": {
         "name": "All about temperatures",
@@ -165,7 +1150,29 @@
       }
     },
     {
-      "_id": "energy.phase1",
+      "_id": "Temperatures.Temperature1",
+      "type": "state",
+      "common": {
+        "name": "Temperature 1",
+        "type": "number",
+        "role": "value.temperature",
+        "read": true,
+        "write": false,
+        "unit": "°C"
+      }
+    },
+    {
+      "_id": "Energy",
+      "type": "channel",
+      "common": {
+        "name": "Energy",
+        "role": "",
+        "icon": "",
+        "desc": "Channel to provide information of the energy in all phases"
+      }
+    },
+    {
+      "_id": "Energy.Phase1",
       "type": "channel",
       "common": {
         "name": "Energy of phase 1",
@@ -175,7 +1182,7 @@
       }
     },
     {
-      "_id": "energy.phase2",
+      "_id": "Energy.Phase2",
       "type": "channel",
       "common": {
         "name": "Energy of phase 2",
@@ -185,7 +1192,7 @@
       }
     },
     {
-      "_id": "energy.phase3",
+      "_id": "Energy.Phase3",
       "type": "channel",
       "common": {
         "name": "Energy of phase 3",
@@ -195,7 +1202,7 @@
       }
     },
     {
-      "_id": "energy.neutral",
+      "_id": "Energy.Neutral",
       "type": "channel",
       "common": {
         "name": "Energy of neutral conductor",
@@ -205,7 +1212,280 @@
       }
     },
     {
-      "_id": "rfid",
+      "_id": "Energy.Phase1.PreContactorActive",
+      "type": "state",
+      "common": {
+        "name": "Pre Line Contactor active Phase 1 (part of pha)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Energy.Phase1.PostContactorActive",
+      "type": "state",
+      "common": {
+        "name": "Post Line Contactor active Phase 1 (part of pha)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Energy.Phase2.PreContactorActive",
+      "type": "state",
+      "common": {
+        "name": "Pre Line Contactor active Phase 2 (part of pha)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Energy.Phase2.PostContactorActive",
+      "type": "state",
+      "common": {
+        "name": "Post Line Contactor active Phase 2 (part of pha)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Energy.Phase3.PreContactorActive",
+      "type": "state",
+      "common": {
+        "name": "Pre Line Contactor active Phase 3 (part of pha)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Energy.Phase3.PostContactorActive",
+      "type": "state",
+      "common": {
+        "name": "Post Line Contactor active Phase 3 (part of pha)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "Energy.Phase1.Voltage",
+      "type": "state",
+      "common": {
+        "name": "Voltage on L1 (nrg[0])",
+        "type": "number",
+        "role": "value.voltage",
+        "read": true,
+        "write": false,
+        "unit": "V"
+      }
+    },
+    {
+      "_id": "Energy.Phase2.Voltage",
+      "type": "state",
+      "common": {
+        "name": "Voltage on L2 (nrg[1])",
+        "type": "number",
+        "role": "value.voltage",
+        "read": true,
+        "write": false,
+        "unit": "V"
+      }
+    },
+    {
+      "_id": "Energy.Phase3.Voltage",
+      "type": "state",
+      "common": {
+        "name": "Voltage on L3 (nrg[2])",
+        "type": "number",
+        "role": "value.voltage",
+        "read": true,
+        "write": false,
+        "unit": "V"
+      }
+    },
+    {
+      "_id": "Energy.Neutral.Voltage",
+      "type": "state",
+      "common": {
+        "name": "Voltage on N (nrg[3])",
+        "type": "number",
+        "role": "value.voltage",
+        "read": true,
+        "write": false,
+        "unit": "V"
+      }
+    },
+    {
+      "_id": "Energy.Phase1.Current",
+      "type": "state",
+      "common": {
+        "name": "Current on L1 (nrg[4])",
+        "type": "number",
+        "role": "value.current",
+        "read": true,
+        "write": false,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Energy.Phase2.Current",
+      "type": "state",
+      "common": {
+        "name": "Current on L2 (nrg[5])",
+        "type": "number",
+        "role": "value.current",
+        "read": true,
+        "write": false,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Energy.Phase3.Current",
+      "type": "state",
+      "common": {
+        "name": "Current on L3 (nrg[6])",
+        "type": "number",
+        "role": "value.current",
+        "read": true,
+        "write": false,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "Energy.Phase1.Power",
+      "type": "state",
+      "common": {
+        "name": "Power on L1 in kW (nrg[7])",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kW"
+      }
+    },
+    {
+      "_id": "Energy.Phase2.Power",
+      "type": "state",
+      "common": {
+        "name": "Power on L2 in kW (nrg[8])",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kW"
+      }
+    },
+    {
+      "_id": "Energy.Phase3.Power",
+      "type": "state",
+      "common": {
+        "name": "Power on L3 in kW (nrg[9])",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kW"
+      }
+    },
+    {
+      "_id": "Energy.Neutral.Power",
+      "type": "state",
+      "common": {
+        "name": "Power on N in kW (nrg[10])",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kW"
+      }
+    },   
+    {
+      "_id": "Energy.Phase1.PowerCoefficient",
+      "type": "state",
+      "common": {
+        "name": "Power coefficient on L1 in % (nrg[12])",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "unit": "%"
+      }
+    },
+    {
+      "_id": "Energy.Phase2.PowerCoefficient",
+      "type": "state",
+      "common": {
+        "name": "Power coefficient on L2 in % (nrg[13])",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "unit": "%"
+      }
+    },
+    {
+      "_id": "Energy.Phase3.PowerCoefficient",
+      "type": "state",
+      "common": {
+        "name": "Power coefficient on L3 in % (nrg[14])",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "unit": "%"
+      }
+    },
+    {
+      "_id": "Energy.Neutral.PowerCoefficient",
+      "type": "state",
+      "common": {
+        "name": "Power coefficient on N in % (nrg[15])",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "unit": "%"
+      }
+    },
+    {
+      "_id": "Energy.TotalPower",
+      "type": "state",
+      "common": {
+        "name": "Total power in kW (nrg[11])",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kW"
+      }
+    },
+    {
+      "_id": "Energy.NorwayMode",
+      "type": "state",
+      "common": {
+        "name": "Norwax mode activated (nmo)",
+        "type": "number",
+        "role": "level",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "Disabled",
+          "1": "Enabled"
+        }
+      }
+    }, 
+    {
+      "_id": "RFID",
       "type": "channel",
       "common": {
         "name": "RFID Settings",
@@ -215,7 +1495,7 @@
       }
     },
     {
-      "_id": "rfid.badges",
+      "_id": "RFID.Badges",
       "type": "channel",
       "common": {
         "name": "RFID Badgets",
@@ -225,7 +1505,7 @@
       }
     },
     {
-      "_id": "rfid.badges.1",
+      "_id": "RFID.Badges.1",
       "type": "channel",
       "common": {
         "name": "RFID Badget 01",
@@ -235,7 +1515,7 @@
       }
     },
     {
-      "_id": "rfid.badges.2",
+      "_id": "RFID.Badges.2",
       "type": "channel",
       "common": {
         "name": "RFID Badget 02",
@@ -245,7 +1525,7 @@
       }
     },
     {
-      "_id": "rfid.badges.3",
+      "_id": "RFID.Badges.3",
       "type": "channel",
       "common": {
         "name": "RFID Badget 03",
@@ -255,7 +1535,7 @@
       }
     },
     {
-      "_id": "rfid.badges.4",
+      "_id": "RFID.Badges.4",
       "type": "channel",
       "common": {
         "name": "RFID Badget 04",
@@ -265,7 +1545,7 @@
       }
     },
     {
-      "_id": "rfid.badges.5",
+      "_id": "RFID.Badges.5",
       "type": "channel",
       "common": {
         "name": "RFID Badget 05",
@@ -275,7 +1555,7 @@
       }
     },
     {
-      "_id": "rfid.badges.6",
+      "_id": "RFID.Badges.6",
       "type": "channel",
       "common": {
         "name": "RFID Badget 06",
@@ -285,7 +1565,7 @@
       }
     },
     {
-      "_id": "rfid.badges.7",
+      "_id": "RFID.Badges.7",
       "type": "channel",
       "common": {
         "name": "RFID Badget 07",
@@ -295,7 +1575,7 @@
       }
     },
     {
-      "_id": "rfid.badges.8",
+      "_id": "RFID.Badges.8",
       "type": "channel",
       "common": {
         "name": "RFID Badget 08",
@@ -305,7 +1585,7 @@
       }
     },
     {
-      "_id": "rfid.badges.9",
+      "_id": "RFID.Badges.9",
       "type": "channel",
       "common": {
         "name": "RFID Badget 09",
@@ -315,13 +1595,559 @@
       }
     },
     {
-      "_id": "rfid.badges.10",
+      "_id": "RFID.Badges.10",
       "type": "channel",
       "common": {
         "name": "RFID Badget 10",
         "role": "",
         "icon": "",
         "desc": "Channel to provide information of the RFID badgets"
+      }
+    },
+    {
+      "_id": "RFID.Badges.1.Consumption",
+      "type": "state",
+      "common": {
+        "name": "Loaded energy using this RFID badge in kWh (cards[].energy)",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "RFID.Badges.2.Consumption",
+      "type": "state",
+      "common": {
+        "name": "Loaded energy using this RFID badge in kWh (cards[].energy)",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "RFID.Badges.3.Consumption",
+      "type": "state",
+      "common": {
+        "name": "Loaded energy using this RFID badge in kWh (cards[].energy)",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "RFID.Badges.4.Consumption",
+      "type": "state",
+      "common": {
+        "name": "Loaded energy using this RFID badge in kWh (cards[].energy)",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "RFID.Badges.5.Consumption",
+      "type": "state",
+      "common": {
+        "name": "Loaded energy using this RFID badge in kWh (cards[].energy)",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "RFID.Badges.6.Consumption",
+      "type": "state",
+      "common": {
+        "name": "Loaded energy using this RFID badge in kWh (cards[].energy)",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "RFID.Badges.7.Consumption",
+      "type": "state",
+      "common": {
+        "name": "Loaded energy using this RFID badge in kWh (cards[].energy)",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "RFID.Badges.8.Consumption",
+      "type": "state",
+      "common": {
+        "name": "Loaded energy using this RFID badge in kWh (cards[].energy)",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "RFID.Badges.9.Consumption",
+      "type": "state",
+      "common": {
+        "name": "Loaded energy using this RFID badge in kWh (cards[].energy)",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "RFID.Badges.10.Consumption",
+      "type": "state",
+      "common": {
+        "name": "Loaded energy using this RFID badge in kWh (cards[].energy)",
+        "type": "number",
+        "role": "value.power.consumption",
+        "read": true,
+        "write": false,
+        "unit": "kWh"
+      }
+    },
+    {
+      "_id": "RFID.Badges.1.IsConfigured",
+      "type": "state",
+      "common": {
+        "name": "RFID badge is configured (cards[].cardId)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "def": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.2.IsConfigured",
+      "type": "state",
+      "common": {
+        "name": "RFID badge is configured (cards[].cardId)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "def": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.3.IsConfigured",
+      "type": "state",
+      "common": {
+        "name": "RFID badge is configured (cards[].cardId)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "def": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.4.IsConfigured",
+      "type": "state",
+      "common": {
+        "name": "RFID badge is configured (cards[].cardId)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "def": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.5.IsConfigured",
+      "type": "state",
+      "common": {
+        "name": "RFID badge is configured (cards[].cardId)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "def": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.6.IsConfigured",
+      "type": "state",
+      "common": {
+        "name": "RFID badge is configured (cards[].cardId)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "def": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.7.IsConfigured",
+      "type": "state",
+      "common": {
+        "name": "RFID badge is configured (cards[].cardId)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "def": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.8.IsConfigured",
+      "type": "state",
+      "common": {
+        "name": "RFID badge is configured (cards[].cardId)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "def": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.9.IsConfigured",
+      "type": "state",
+      "common": {
+        "name": "RFID badge is configured (cards[].cardId)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "def": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.10.IsConfigured",
+      "type": "state",
+      "common": {
+        "name": "RFID badge is configured (cards[].cardId)",
+        "type": "boolean",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "def": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.1.Name",
+      "type": "state",
+      "common": {
+        "name": "RFID badge name (cards[].name)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.2.Name",
+      "type": "state",
+      "common": {
+        "name": "RFID badge name (cards[].name)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.3.Name",
+      "type": "state",
+      "common": {
+        "name": "RFID badge name (cards[].name)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.4.Name",
+      "type": "state",
+      "common": {
+        "name": "RFID badge name (cards[].name)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.5.Name",
+      "type": "state",
+      "common": {
+        "name": "RFID badge name (cards[].name)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.6.Name",
+      "type": "state",
+      "common": {
+        "name": "RFID badge name (cards[].name)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.7.Name",
+      "type": "state",
+      "common": {
+        "name": "RFID badge name (cards[].name)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.8.Name",
+      "type": "state",
+      "common": {
+        "name": "RFID badge name (cards[].name)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.9.Name",
+      "type": "state",
+      "common": {
+        "name": "RFID badge name (cards[].name)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "RFID.Badges.10.Name",
+      "type": "state",
+      "common": {
+        "name": "RFID badge name (cards[].name)",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "WIFI",
+      "type": "channel",
+      "common": {
+        "name": "WIFI Settings",
+        "icon": "",
+        "desc": "Channel to provide information of the wifi settings"
+      }
+    },
+    {
+      "_id": "WIFI.State",
+      "type": "state",
+      "common": {
+        "name": "WLAN connection state (wst)",
+        "type": "number",
+        "role": "info.status",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "NoConnection",
+          "1": "NoSSID",
+          "2": "ScanCompleted",
+          "3": "Connected",
+          "4": "ConnectionFailed",
+          "5": "ConnectionLost",
+          "6": "Disconnected",
+          "8": "Connecting",
+          "9": "Disconnecting"
+        }
+      }
+    },
+    {
+      "_id": "WIFI.SSID",
+      "type": "state",
+      "common": {
+        "name": "WLAN SSID (part of ccw)",
+        "type": "string",
+        "role": "info.name",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "WIFI.EncryptionType",
+      "type": "state",
+      "common": {
+        "name": "Encryption type (part of ccw)",
+        "type": "number",
+        "role": "",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "Open",
+          "1": "WEP",
+          "2": "WPA_PSK",
+          "3": "WPA2_PSK",
+          "4": "WPA_WPA2_PSK",
+          "5": "WPA2_ENTERPRISE",
+          "6": "WPA3_PSK",
+          "7": "WPA2_WPA3_PSK"
+        }        
+      }
+    },
+    {
+      "_id": "WIFI.MAC_ADR",
+      "type": "state",
+      "common": {
+        "name": "WLAN current MAC-Adr (wcb)",
+        "type": "string",
+        "role": "info.name",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "WIFI.IPAddress",
+      "type": "state",
+      "common": {
+        "name": "WLAN current IP-Adr (part of ccw)",
+        "type": "string",
+        "role": "info.name",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "WIFI.Netmask",
+      "type": "state",
+      "common": {
+        "name": "WLAN current netmask (part of ccw)",
+        "type": "string",
+        "role": "info.name",
+        "read": true,
+        "write": false
+      }
+    }, 
+    {
+      "_id": "WIFI.StateMachineState",
+      "type": "state",
+      "common": {
+        "name": "WLAN statemachine state (wsms)",
+        "type": "number",
+        "role": "info.status",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "None",
+          "1": "Scanning",
+          "2": "Connecting",
+          "3": "Connected"
+        }
+      }
+    },
+    {
+      "_id": "PowerManagement",
+      "type": "channel",
+      "common": {
+        "name": "Power management",
+        "role": "",
+        "icon": "",
+        "desc": "Channel to provide information of the power management"
+      }
+    },
+    {
+      "_id": "PowerManagement.IsEnabled",
+      "type": "state",
+      "common": {
+        "name": "Load balancing enabled (loe)",
+        "type": "boolean",
+        "role": "value.internal",
+        "def": false,
+        "read": true,
+        "write": true
+      }
+    },
+    {
+      "_id": "PowerManagement.FallbackCurrent",
+      "type": "state",
+      "common": {
+        "name": "Fallback current (lof)",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "PowerManagement.GroupId",
+      "type": "state",
+      "common": {
+        "name": "Group ID (log)",
+        "type": "string",
+        "role": "value",
+        "read": true,
+        "write": false
+      }
+    },    
+    {
+      "_id": "PowerManagement.Priority",
+      "type": "state",
+      "common": {
+        "name": "Priority (lop)",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false
+      }
+    },
+    {
+      "_id": "PowerManagement.TotalCurrent",
+      "type": "state",
+      "common": {
+        "name": "Total current (lot)",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "unit": "A"
+      }
+    },
+    {
+      "_id": "PowerManagement.Type",
+      "type": "state",
+      "common": {
+        "name": "Type (loty)",
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "states": {
+          "0": "Static",
+          "1": "Dynamic"
+        }
       }
     },
     {
@@ -334,1698 +2160,6 @@
         "read": true,
         "write": false
       }
-    },
-    {
-      "_id": "encryption",
-      "type": "state",
-      "common": {
-        "name": "Encryption enabled (version)",
-        "type": "boolean",
-        "role": "info.status",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "synctime",
-      "type": "state",
-      "common": {
-        "name": "timestamp of last sync (tme)",
-        "type": "string",
-        "role": "date",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "reboot_counter",
-      "type": "state",
-      "common": {
-        "name": "reboot_counter (rbc)",
-        "type": "number",
-        "role": "value.default",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "reboot_timer",
-      "type": "state",
-      "common": {
-        "name": "reboot_timer (rbtz)",
-        "type": "number",
-        "role": "value.interval",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "solarLoadOnly",
-      "type": "state",
-      "common": {
-        "name": "Solar loading only",
-        "type": "boolean",
-        "role": "value.internal",
-        "read": true,
-        "write": true,
-        "def": true
-      }
-    },
-    {
-      "_id": "car",
-      "type": "state",
-      "common": {
-        "name": "PWM Signalisierung (car)",
-        "type": "number",
-        "role": "indicator.working",
-        "read": true,
-        "write": false,
-        "states": {
-          "1": "Standby",
-          "2": "Loading",
-          "3": "Wait for car",
-          "4": "Finish, car connected"
-        }
-      }
-    },
-    {
-      "_id": "ampere",
-      "type": "state",
-      "common": {
-        "name": "Ampere for PWM (amp)",
-        "type": "number",
-        "role": "level.current",
-        "read": true,
-        "write": true,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "amperePV",
-      "type": "state",
-      "common": {
-        "name": "Ampere for PWM (amx) (FW > 033 required)",
-        "type": "number",
-        "role": "level.current",
-        "read": true,
-        "write": true,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "error",
-      "type": "state",
-      "common": {
-        "name": "Error Object (err)",
-        "type": "number",
-        "role": "indicator.maintenance",
-        "read": true,
-        "write": false,
-        "states": {
-          "1": "RCCB",
-          "3": "PHASE",
-          "8": "NO_GROUND",
-          "10": "INTERNAL"
-        }
-      }
-    },
-    {
-      "_id": "access_state",
-      "type": "state",
-      "common": {
-        "name": "Access State (ast)",
-        "type": "number",
-        "role": "switch.lock",
-        "read": true,
-        "write": true,
-        "states": {
-          "0": "open",
-          "1": "key required",
-          "2": "Strompreis"
-        }
-      }
-    },
-    {
-      "_id": "allow_charging",
-      "type": "state",
-      "common": {
-        "name": "Allow Charging (alw)",
-        "type": "number",
-        "role": "switch.lock",
-        "read": true,
-        "write": true,
-        "states": {
-          "0": "NO",
-          "1": "YES"
-        }
-      }
-    },
-    {
-      "_id": "stop_state",
-      "type": "state",
-      "common": {
-        "name": "stop_state: ​Automatische Abschaltung (stp)",
-        "type": "number",
-        "role": "level.timer.sleep",
-        "read": true,
-        "write": true,
-        "states": {
-          "0": "deactivated",
-          "1": "stop after x kWh"
-        }
-      }
-    },
-    {
-      "_id": "cable_ampere_code",
-      "type": "state",
-      "common": {
-        "name": "Kabel Ampere codierung (cbl)",
-        "type": "number",
-        "role": "level.volume",
-        "read": true,
-        "write": false,
-        "states": {
-          "0": "no cable",
-          "16": "16 Ampere",
-          "32": "32 Ampere"
-        }
-      }
-    },
-    {
-      "_id": "phases",
-      "type": "state",
-      "common": {
-        "name": "Phases (pha)",
-        "type": "number",
-        "role": "value.power",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "energy.phase1.preContactorActive",
-      "type": "state",
-      "common": {
-        "name": "Pre Line Contactor active Phase 1 (part of pha)",
-        "type": "boolean",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "energy.phase1.postContactorActive",
-      "type": "state",
-      "common": {
-        "name": "Post Line Contactor active Phase 1 (part of pha)",
-        "type": "boolean",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "energy.phase2.preContactorActive",
-      "type": "state",
-      "common": {
-        "name": "Pre Line Contactor active Phase 2 (part of pha)",
-        "type": "boolean",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "energy.phase2.postContactorActive",
-      "type": "state",
-      "common": {
-        "name": "Post Line Contactor active Phase 2 (part of pha)",
-        "type": "boolean",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "energy.phase3.preContactorActive",
-      "type": "state",
-      "common": {
-        "name": "Pre Line Contactor active Phase 3 (part of pha)",
-        "type": "boolean",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "energy.phase3.postContactorActive",
-      "type": "state",
-      "common": {
-        "name": "Post Line Contactor active Phase 3 (part of pha)",
-        "type": "boolean",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "energy.adjustAmpLevelInWatts",
-      "type": "state",
-      "common": {
-        "name": "changes the ampere Level in Watts",
-        "type": "number",
-        "role": "level",
-        "read": true,
-        "write": true,
-        "unit": "Watt"
-      }
-    },
-    {
-      "_id": "temperatures.maintemperature",
-      "type": "state",
-      "common": {
-        "name": "Controller temperature (tmp)",
-        "type": "number",
-        "role": "value.temperature",
-        "read": true,
-        "write": false,
-        "unit": "°C"
-      }
-    },
-    {
-      "_id": "temperatures.tempereatureArray",
-      "type": "state",
-      "common": {
-        "name": "all temperatures (tma)",
-        "type": "array",
-        "role": "value.temperature",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "temperatures.tempereature1",
-      "type": "state",
-      "common": {
-        "name": "One Temperatures for log in a db",
-        "type": "number",
-        "role": "value.temperature",
-        "read": true,
-        "write": false,
-        "unit": "°C"
-      }
-    },
-    {
-      "_id": "temperatures.tempereature2",
-      "type": "state",
-      "common": {
-        "name": "One Temperatures for log in a db",
-        "type": "number",
-        "role": "value.temperature",
-        "read": true,
-        "write": false,
-        "unit": "°C"
-      }
-    },
-    {
-      "_id": "temperatures.tempereature3",
-      "type": "state",
-      "common": {
-        "name": "One Temperatures for log in a db",
-        "type": "number",
-        "role": "value.temperature",
-        "read": true,
-        "write": false,
-        "unit": "°C"
-      }
-    },
-    {
-      "_id": "temperatures.tempereature4",
-      "type": "state",
-      "common": {
-        "name": "One Temperatures for log in a db",
-        "type": "number",
-        "role": "value.temperature",
-        "read": true,
-        "write": false,
-        "unit": "°C"
-      }
-    },
-    {
-      "_id": "avail_ampere",
-      "type": "state",
-      "common": {
-        "name": "Available Amperes (amt)",
-        "type": "number",
-        "role": "value.current",
-        "read": true,
-        "write": false,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "loaded_energy",
-      "type": "state",
-      "common": {
-        "name": "loaded energy (dws) in deka watt secounds (dws * 10 / 60 / 60 => kWh)",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false,
-        "unit": "dws"
-      }
-    },
-    {
-      "_id": "loaded_energy_kwh",
-      "type": "state",
-      "common": {
-        "name": "loaded energy in kilo watt hours",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false,
-        "unit": "kWh"
-      }
-    },
-    {
-      "_id": "max_load",
-      "type": "state",
-      "common": {
-        "name": "stop after max load of energy in kWh (dwo)",
-        "type": "number",
-        "role": "level.timer.sleep",
-        "read": true,
-        "write": true,
-        "unit": "kWh"
-      }
-    },
-    {
-      "_id": "adapter_in",
-      "type": "state",
-      "common": {
-        "name": "found adapter (adi)",
-        "type": "number",
-        "role": "indicator",
-        "read": true,
-        "write": false,
-        "states": {
-          "0": "NO_ADAPTER",
-          "1": "16A ADAPTER"
-        }
-      }
-    },
-    {
-      "_id": "unlocked_by",
-      "type": "state",
-      "common": {
-        "name": "Unblocked by RFID-ID (uby)",
-        "type": "number",
-        "role": "indicator",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "energy.total",
-      "type": "state",
-      "common": {
-        "name": "Gesamt geladene Energiemenge (eto)",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false,
-        "unit": "kWh"
-      }
-    },
-    {
-      "_id": "wifi",
-      "type": "channel",
-      "common": {
-        "name": "WIFI Settings",
-        "icon": "",
-        "desc": "Channel to provide information of the wifi settings"
-      }
-    },
-    {
-      "_id": "wifi.state",
-      "type": "state",
-      "common": {
-        "name": "WLAN Verbindungsstatus (wst)",
-        "type": "number",
-        "role": "info.status",
-        "read": true,
-        "write": false,
-        "states": {
-          "0": "NO_CONNECTION",
-          "3": "WIFI_ESTABLISHED"
-        }
-      }
-    },
-    {
-      "_id": "transmit_interface",
-      "type": "state",
-      "common": {
-        "name": "transmit interface (txi)",
-        "type": "string",
-        "role": "",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "energy.phase1.voltage",
-      "type": "state",
-      "common": {
-        "name": "Spannung auf L1 in Volt (nrg[0])",
-        "type": "number",
-        "role": "value.voltage",
-        "read": true,
-        "write": false,
-        "unit": "V"
-      }
-    },
-    {
-      "_id": "energy.phase2.voltage",
-      "type": "state",
-      "common": {
-        "name": "Spannung auf L2 in Volt (nrg[1])",
-        "type": "number",
-        "role": "value.voltage",
-        "read": true,
-        "write": false,
-        "unit": "V"
-      }
-    },
-    {
-      "_id": "energy.phase3.voltage",
-      "type": "state",
-      "common": {
-        "name": "Spannung auf L3 in Volt (nrg[2])",
-        "type": "number",
-        "role": "value.voltage",
-        "read": true,
-        "write": false,
-        "unit": "V"
-      }
-    },
-    {
-      "_id": "energy.neutral.voltage",
-      "type": "state",
-      "common": {
-        "name": "Spannung auf N in Volt (nrg[3])",
-        "type": "number",
-        "role": "value.voltage",
-        "read": true,
-        "write": false,
-        "unit": "V"
-      }
-    },
-    {
-      "_id": "energy.phase1.ampere",
-      "type": "state",
-      "common": {
-        "name": "Ampere auf L1 in Ampere ​ (nrg[4])",
-        "type": "number",
-        "role": "value.current",
-        "read": true,
-        "write": false,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "energy.phase2.ampere",
-      "type": "state",
-      "common": {
-        "name": "Ampere auf L2 in Ampere (nrg[5])",
-        "type": "number",
-        "role": "value.current",
-        "read": true,
-        "write": false,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "energy.phase3.ampere",
-      "type": "state",
-      "common": {
-        "name": "Ampere auf L3 in Ampere (nrg[6])",
-        "type": "number",
-        "role": "value.current",
-        "read": true,
-        "write": false,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "energy.phase1.power",
-      "type": "state",
-      "common": {
-        "name": "Leistung auf L1 in kW (nrg[7])",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false,
-        "unit": "kW"
-      }
-    },
-    {
-      "_id": "energy.phase2.power",
-      "type": "state",
-      "common": {
-        "name": "Leistung auf L2 in kW ​(nrg[8])",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false,
-        "unit": "kW"
-      }
-    },
-    {
-      "_id": "energy.phase3.power",
-      "type": "state",
-      "common": {
-        "name": "Leistung auf L3 in kW ​(nrg[9])",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false,
-        "unit": "kW"
-      }
-    },
-    {
-      "_id": "energy.neutral.power",
-      "type": "state",
-      "common": {
-        "name": "Leistung auf N in kW (nrg[10])",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false,
-        "unit": "kW"
-      }
-    },
-    {
-      "_id": "energy.power",
-      "type": "state",
-      "common": {
-        "name": "Leistung gesamt in kW (nrg[11])",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false,
-        "unit": "kW"
-      }
-    },
-    {
-      "_id": "energy.phase1.power_coefficient",
-      "type": "state",
-      "common": {
-        "name": "Leistungsfaktor auf L1 in % (nrg[12])",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false,
-        "unit": "%"
-      }
-    },
-    {
-      "_id": "energy.phase2.power_coefficient",
-      "type": "state",
-      "common": {
-        "name": "Leistungsfaktor auf L2 in % (nrg[13])",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false,
-        "unit": "%"
-      }
-    },
-    {
-      "_id": "energy.phase3.power_coefficient",
-      "type": "state",
-      "common": {
-        "name": "Leistungsfaktor auf L3 in % (nrg[14])",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false,
-        "unit": "%"
-      }
-    },
-    {
-      "_id": "energy.neutral.power_coefficient",
-      "type": "state",
-      "common": {
-        "name": "Leistungsfaktor auf N in % (nrg[15])",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false,
-        "unit": "%"
-      }
-    },
-    {
-      "_id": "firmware_version",
-      "type": "state",
-      "common": {
-        "name": "Firmware Version (fwv)",
-        "type": "string",
-        "role": "info.name",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "serial_number",
-      "type": "state",
-      "common": {
-        "name": "Seriennummer (sse)",
-        "type": "string",
-        "role": "info.name",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "wifi.ssid",
-      "type": "state",
-      "common": {
-        "name": "WLAN SSID (wss)",
-        "type": "string",
-        "role": "info.name",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "wifi.key",
-      "type": "state",
-      "common": {
-        "name": "Seriennummer (wke)",
-        "type": "string",
-        "role": "",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "wifi.enabled",
-      "type": "state",
-      "common": {
-        "name": "wlan aktiviert (wen)",
-        "type": "number",
-        "role": "info.status",
-        "read": true,
-        "write": false,
-        "states": {
-          "0": "DEAKTIVATED",
-          "1": "ACTIVATED"
-        }
-      }
-    },
-    {
-      "_id": "cloud_disabled",
-      "type": "state",
-      "common": {
-        "name": "Cloud deaktiviert (cdi)",
-        "type": "number",
-        "role": "info.status",
-        "read": true,
-        "write": false,
-        "states": {
-          "0": "cloud enabled",
-          "1": "cloud disabled"
-        }
-      }
-    },
-    {
-      "_id": "time_offset",
-      "type": "state",
-      "common": {
-        "name": "Zeitzone in Stunden für interne batteriegestützte Uhr +100 (tof)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false,
-        "unit": "UTC"
-      }
-    },
-    {
-      "_id": "time_daylight_saving",
-      "type": "state",
-      "common": {
-        "name": "Daylight saving time offset​ (Sommerzeit) in Stunden (tds)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "settings.color.led_brightness",
-      "type": "state",
-      "common": {
-        "name": "LED Helligkeit​ von 0-255 (lbr)",
-        "type": "number",
-        "role": "value.brightness",
-        "read": true,
-        "write": true
-      }
-    },
-    {
-      "_id": "electricity_exchange",
-      "type": "channel",
-      "common": {
-        "name": "Strombörse",
-        "role": "",
-        "icon": "",
-        "desc": "Channel to provide information of the electricity exchange settings"
-      }
-    },
-    {
-      "_id": "electricity_exchange.min_hours",
-      "type": "state",
-      "common": {
-        "name": "Minimale ​Anzahl v​ on Stunden in der mit 'Strompreis - automatisch' geladen werden muss (aho)",
-        "type": "number",
-        "role": "level",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "electricity_exchange.finish_hour",
-      "type": "state",
-      "common": {
-        "name": "Stunde (​Uhrzeit​) in der mit 'Strompreis - automatisch' die Ladung mindestens ​aho ​Stunden gedauert haben muss. (afi)",
-        "type": "number",
-        "role": "level",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "electricity_exchange.price_zone",
-      "type": "state",
-      "common": {
-        "name": "Awattar Preiszone (azo)",
-        "type": "number",
-        "role": "level",
-        "read": true,
-        "write": false,
-        "states": {
-          "0": "Austria",
-          "1": "Germany"
-        }
-      }
-    },
-    {
-      "_id": "max_ampere",
-      "type": "state",
-      "common": {
-        "name": "Absolute max. Ampere: Maximalwert für Ampere Einstellung (ama)",
-        "type": "number",
-        "role": "level.current",
-        "read": true,
-        "write": false,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "settings.ampere_level1",
-      "type": "state",
-      "common": {
-        "name": "Ampere Level 1 für Druckknopf am Gerät. (al1)",
-        "type": "number",
-        "role": "level.current",
-        "read": true,
-        "write": true,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "settings.ampere_level2",
-      "type": "state",
-      "common": {
-        "name": "Ampere Level 2 für Druckknopf am Gerät. (al2)",
-        "type": "number",
-        "role": "level.current",
-        "read": true,
-        "write": true,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "settings.ampere_level3",
-      "type": "state",
-      "common": {
-        "name": "Ampere Level 3 für Druckknopf am Gerät. (al3)",
-        "type": "number",
-        "role": "level.current",
-        "read": true,
-        "write": true,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "settings.ampere_level4",
-      "type": "state",
-      "common": {
-        "name": "Ampere Level 4 für Druckknopf am Gerät. (al4)",
-        "type": "number",
-        "role": "level.current",
-        "read": true,
-        "write": true,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "settings.ampere_level5",
-      "type": "state",
-      "common": {
-        "name": "Ampere Level 5 für Druckknopf am Gerät. (al5)",
-        "type": "number",
-        "role": "level.current",
-        "read": true,
-        "write": true,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "settings.color.idle",
-      "type": "state",
-      "common": {
-        "name": "Color idle:​ Farbwert für Standby​ (kein Auto angesteckt) als Zahl (cid)",
-        "type": "string",
-        "role": "level.color.rgb",
-        "read": true,
-        "write": true
-      }
-    },
-    {
-      "_id": "settings.color.charging",
-      "type": "state",
-      "common": {
-        "name": "Color charging:​ Farbwert für Ladevorgang aktiv​, als Zahl (cch)",
-        "type": "string",
-        "role": "level.color.rgb",
-        "read": true,
-        "write": true
-      }
-    },
-    {
-      "_id": "settings.color.finish",
-      "type": "state",
-      "common": {
-        "name": "Color idle:​ Farbwert für Ladevorgang abgeschlossen​, als Zahl (cfi)",
-        "type": "string",
-        "role": "level.color.rgb",
-        "read": true,
-        "write": true
-      }
-    },
-    {
-      "_id": "settings.color.led_save_energy",
-      "type": "state",
-      "common": {
-        "name": "led_save_energy​: LED automatisch nach 10 Sekunden abschalten (lse)",
-        "type": "number",
-        "role": "level",
-        "read": true,
-        "write": true,
-        "states": {
-          "0": "deakctivated",
-          "1": "activated"
-        }
-      }
-    },
-    {
-      "_id": "unlock_state",
-      "type": "state",
-      "common": {
-        "name": "unlock_state​: Kabelverriegelung Einstellung (ust)",
-        "type": "number",
-        "role": "level",
-        "read": true,
-        "write": true,
-        "states": {
-          "0": "locked with car",
-          "1": "unlock after finish",
-          "2": "never unlock"
-        }
-      }
-    },
-    {
-      "_id": "wifi.hotspot_key",
-      "type": "state",
-      "common": {
-        "name": "WLAN ​Hotspot Password (wak)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "http_flags",
-      "type": "state",
-      "common": {
-        "name": "Flags (r1x)",
-        "type": "number",
-        "role": "text",
-        "read": true,
-        "write": false,
-        "states": {
-          "0": "HTTTP & Encyption deactiviated",
-          "1": "Encryption enabled",
-          "2": "HTTP enabled",
-          "3": "HTTP & Encryption enabled"
-        }
-      }
-    },
-    {
-      "_id": "electricity_exchange.balance_time",
-      "type": "state",
-      "common": {
-        "name": "Restzeit​ in Millisekunden verbleibend auf Aktivierung durch Strompreise (dto)",
-        "type": "number",
-        "role": "level",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "energy.norway_mode",
-      "type": "state",
-      "common": {
-        "name": "Norwegen-Modus​ aktiviert (nmo)",
-        "type": "number",
-        "role": "level",
-        "read": true,
-        "write": false,
-        "states": {
-          "0": "DEACTIVATED",
-          "1": "ENABLED"
-        }
-      }
-    },
-    {
-      "_id": "scheduler_settings",
-      "type": "state",
-      "common": {
-        "name": "Scheduler Einstellungen base64 encoded (sch)",
-        "type": "string",
-        "role": "state",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "scheduler_double_press",
-      "type": "state",
-      "common": {
-        "name": "Scheduler double press (sch)",
-        "type": "number",
-        "role": "state",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.1.consumption",
-      "type": "state",
-      "common": {
-        "name": "Geladene ​Energiemenge pro RFID Karte​ in kWh (eca)",
-        "type": "number",
-        "role": "",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.2.consumption",
-      "type": "state",
-      "common": {
-        "name": "Geladene ​Energiemenge pro RFID Karte​ in kWh (ecr)",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.3.consumption",
-      "type": "state",
-      "common": {
-        "name": "Geladene ​Energiemenge pro RFID Karte​ in kWh (ecd)",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.4.consumption",
-      "type": "state",
-      "common": {
-        "name": "Geladene ​Energiemenge pro RFID Karte​ in kWh (ec4)",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.5.consumption",
-      "type": "state",
-      "common": {
-        "name": "Geladene ​Energiemenge pro RFID Karte​ in kWh (ec5)",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.6.consumption",
-      "type": "state",
-      "common": {
-        "name": "Geladene ​Energiemenge pro RFID Karte​ in kWh (ec6)",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.7.consumption",
-      "type": "state",
-      "common": {
-        "name": "Geladene ​Energiemenge pro RFID Karte​ in kWh (ec7)",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.8.consumption",
-      "type": "state",
-      "common": {
-        "name": "Geladene ​Energiemenge pro RFID Karte​ in kWh (ec8)",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.9.consumption",
-      "type": "state",
-      "common": {
-        "name": "Geladene ​Energiemenge pro RFID Karte​ in kWh (ec9)",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.10.consumption",
-      "type": "state",
-      "common": {
-        "name": "Geladene ​Energiemenge pro RFID Karte​ in kWh (ec1)",
-        "type": "number",
-        "role": "value.power.consumption",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.1.id",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte ID​ (rca)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.2.id",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte ID​ (rcr)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.3.id",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte ID​ (rcd)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.4.id",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte ID​ (rc4)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.5.id",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte ID​ (rc5)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.6.id",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte ID​ (rc6)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.7.id",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte ID​ (rc7)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.8.id",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte ID​ (rc8)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.9.id",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte ID​ (rc9)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.10.id",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte ID​ (rc1)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.1.name",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte Name (rna)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.2.name",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte Name (rnm)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.3.name",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte Name (rne)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.4.name",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte Name (rn4)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.5.name",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte Name (rn5)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.6.name",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte Name (rn6)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.7.name",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte Name (rn7)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.8.name",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte Name (rn8)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.9.name",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte Name (rn9)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.10.name",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte Name (rn1)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "rfid.badges.10.name",
-      "type": "state",
-      "common": {
-        "name": "RFID Karte Name (rn1)",
-        "type": "string",
-        "role": "text",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "power_management",
-      "type": "channel",
-      "common": {
-        "name": "Lastmanagement",
-        "role": "",
-        "icon": "",
-        "desc": "Channel to provide information of the power management"
-      }
-    },
-    {
-      "_id": "power_management.enabled",
-      "type": "state",
-      "common": {
-        "name": "Lastmanagement enabled (loe)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false,
-        "states": {
-          "0": "DEACTIVATED",
-          "1": "ENABLED"
-        }
-      }
-    },
-    {
-      "_id": "power_management.group_ampere",
-      "type": "state",
-      "common": {
-        "name": "Lastmanagement Gruppe Total Ampere (lot)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "power_management.min_ampere",
-      "type": "state",
-      "common": {
-        "name": "Lastmanagement minimale Amperezahl (lom)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "power_management.priority",
-      "type": "state",
-      "common": {
-        "name": "Lastmanagement Priorität (lop)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "power_management.group_id",
-      "type": "state",
-      "common": {
-        "name": "Lastmanagement Gruppen ID (log)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "power_management.amount_wallboxes",
-      "type": "state",
-      "common": {
-        "name": "Lastmanagement: erwartete Anzahl von Ladestationen (lon)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "power_management.fallback_ampere",
-      "type": "state",
-      "common": {
-        "name": "Lastmanagement Fallback Amperezahl (lof)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "power_management.ampere",
-      "type": "state",
-      "common": {
-        "name": "Lastmanagement Ampere​ (derzeitiger erlaubter Ladestrom) (loa)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false,
-        "unit": "A"
-      }
-    },
-    {
-      "_id": "power_management.finish_idle_sec",
-      "type": "state",
-      "common": {
-        "name": "Lastmanagement: Sekunden seit letzten Stromfluss bei noch angestecktem Auto (lch)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "mqtt",
-      "type": "channel",
-      "common": {
-        "name": "Custom MQTT",
-        "role": "",
-        "icon": "",
-        "desc": "Channel to provide information of the custom mqtt"
-      }
-    },
-    {
-      "_id": "mqtt.enabled",
-      "type": "state",
-      "common": {
-        "name": "MQTT custom enabled (mce)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false,
-        "states": {
-          "0": "DEACTIVATED",
-          "1": "ENABLED"
-        }
-      }
-    },
-    {
-      "_id": "mqtt.server",
-      "type": "state",
-      "common": {
-        "name": "MQTT server (mcs)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "mqtt.port",
-      "type": "state",
-      "common": {
-        "name": "MQTT port (mcp)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "mqtt.user",
-      "type": "state",
-      "common": {
-        "name": "MQTT user (mcu)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "mqtt.key",
-      "type": "state",
-      "common": {
-        "name": "MQTT key (mck)",
-        "type": "string",
-        "role": "value",
-        "read": true,
-        "write": false
-      }
-    },
-    {
-      "_id": "mqtt.connection",
-      "type": "state",
-      "common": {
-        "name": "MQTT Connection state (mcc)",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": false,
-        "states": {
-          "0": "DISCONNECTED",
-          "1": "CONNECTED"
-        }
-      }
-    },
-    {
-      "_id": "energy.max_watts",
-      "type": "state",
-      "common": {
-        "name": "Maximum Watts for loading process",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": true,
-        "unit": "Watt"
-      }
-    },
-    {
-      "_id": "energy.changeAmpLevelInWatts",
-      "type": "state",
-      "common": {
-        "name": "(deprecated / deleted in 1.2) use adjustAmpLevelInWatts",
-        "type": "number",
-        "role": "value",
-        "read": true,
-        "write": true,
-        "unit": "Watt"
-      }
-    },
-    {
-      "_id": "phaseSwitchMode",
-      "type": "state",
-      "common": {
-        "name": "Phase switch Mode",
-        "role": "",
-        "icon": "",
-        "desc": "Channel to provide information of Phase Switch Mode",
-        "type": "number",
-        "states": {
-          "0": "Automatic",
-          "1": "Force 1 Phase",
-          "2": "Force 3 Phases"
-        }
-      }
-    },
-    {
-      "_id": "phaseSwitchModeBuffer",
-      "type": "state",
-      "common": {
-        "name": "Buffer for Phase switch Mode in Watt [W]",
-        "role": "",
-        "icon": "",
-        "desc": "State to provide information of Phase Switch Mode Buffer",
-        "type": "number",
-        "unit": "W",
-        "def": 500
-      }
-    },
-    {
-      "_id": "schedule",
-      "type": "channel",
-      "common": {
-        "name": "Schedule chargeing",
-        "role": "",
-        "icon": "",
-        "desc": "Channel to provide possibilities about chargeing"
-      }
-    },
-    {
-      "_id": "schedule.allowChargeingForMins",
-      "type": "state",
-      "common": {
-        "name": "Allow charing for minutes",
-        "role": "",
-        "icon": "",
-        "desc": "State to set a specific date for loading; -1 => endless",
-        "type": "number",
-        "def": -1,
-        "read": true,
-        "write": true,
-        "unit": "m"
-      }
-    },
-    {
-      "_id": "schedule.stopChargeingAt",
-      "type": "state",
-      "common": {
-        "name": "Dont allow chargin after this time",
-        "role": "",
-        "icon": "",
-        "desc": "Date after loading is not allowed anymore.",
-        "type": "string",
-        "def": "2022-01-01T00:00:00.000Z",
-        "read": true,
-        "write": true
-      }
-    },
-    {
-      "_id": "schedule.stopChargeingEnabled",
-      "type": "state",
-      "common": {
-        "name": "Dont allow charging",
-        "role": "",
-        "icon": "",
-        "desc": "Scheduler activated?",
-        "type": "boolean",
-        "def": false,
-        "read": true,
-        "write": true
-      }
-    },
-    {
-      "_id": "stopChargeingAtCarSoc80",
-      "type": "state",
-      "common": {
-        "name": "Stop 80% SoC",
-        "role": "",
-        "icon": "",
-        "desc": "Dont allow charging when the car battery has 80% SoC",
-        "type": "boolean",
-        "def": false,
-        "read": true,
-        "write": true
-      }
-    },
-    {
-      "_id": "phaseSwitchModeEnabled",
-      "type": "state",
-      "common": {
-        "name": "Enable phase switching",
-        "role": "",
-        "icon": "",
-        "desc": "Enable switchin between 1 and 3 phases during solar Only Loading. Disable will stick on 1 phase.",
-        "type": "boolean",
-        "def": true,
-        "read": true,
-        "write": true
-      }
-    }
+    }    
   ]
 }
